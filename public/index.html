@@ -1771,7 +1771,7 @@ function sceneSide(rec, which, t, P, w, h){
       const ix = x0 + w/2*(.15 + .7*hash(k*7 + (left?3:5))), iy = h*(.6 + .3*hash(k*11 + (left?1:4)));
       if (heavyHit) dust(ix, iy, p, h*.1); else spark(ix, iy - h*.05, p, h*.07);
     }
-    if (foe === 'heavy' && t - hitWin[0] < 400){ const q = (t - hitWin[0])/400; bctx.save(); bctx.globalAlpha = 1 - q; bctx.strokeStyle = '#7d786f'; bctx.lineWidth = 3; bctx.beginPath(); bctx.ellipse(x0 + w/4, h*.82, w*.25*q, h*.05*q, 0, 0, 7); bctx.stroke(); bctx.restore(); }
+    if (foe === 'heavy' && t >= hitWin[0] && t - hitWin[0] < 400){ const q = (t - hitWin[0])/400; bctx.save(); bctx.globalAlpha = 1 - q; bctx.strokeStyle = '#7d786f'; bctx.lineWidth = 3; bctx.beginPath(); bctx.ellipse(x0 + w/4, h*.82, w*.25*q, h*.05*q, 0, 0, 7); bctx.stroke(); bctx.restore(); }
   }
 }
 function dust(x, y, p, r){
@@ -1821,10 +1821,14 @@ function playBattle(rec){
     const frame = () => {
       if (done) return;
       const t = performance.now() - t0;
-      bctx.clearRect(0,0,w,h);
-      sceneSide(rec, 'a', t, P, w, h);
-      sceneSide(rec, 'd', t, P, w, h);
-      bctx.fillStyle = '#2a180a'; bctx.fillRect(w/2 - 2, 0, 4, h);
+      // a drawing error must never trap the player on the battle screen
+      try {
+        bctx.save(); bctx.clearRect(0,0,w,h);
+        sceneSide(rec, 'a', t, P, w, h);
+        sceneSide(rec, 'd', t, P, w, h);
+        bctx.fillStyle = '#2a180a'; bctx.fillRect(w/2 - 2, 0, 4, h);
+      } catch (e) { console.error('battle frame', e); }
+      finally { bctx.restore(); }
       if (t >= P.end) return finish();
       requestAnimationFrame(frame);
     };
