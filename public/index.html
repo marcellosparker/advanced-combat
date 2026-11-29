@@ -693,8 +693,13 @@ const cv = document.getElementById('cv');
 let ctx = cv.getContext('2d');
 let T = 32, dpr = 1;
 function resize(){
-  const avail = Math.min(window.innerWidth - 18, 704);
-  const availH = window.innerHeight - 270;
+  // pinch-zoom on phones shrinks innerWidth/innerHeight; keep the board as laid out while zoomed
+  const vv = window.visualViewport;
+  if (vv && vv.scale > 1.02 && T) return;
+  const de = document.documentElement;
+  const vw = de.clientWidth || window.innerWidth, vh = de.clientHeight || window.innerHeight;
+  const avail = Math.min(vw - 18, 704);
+  const availH = vh - 270;
   T = Math.max(20, Math.floor(Math.min(avail / W, availH / H)));
   dpr = window.devicePixelRatio || 1;
   cv.width = W*T*dpr; cv.height = H*T*dpr;
@@ -975,7 +980,16 @@ function propBadge(t, x, y, R){
   }
   ctx.restore();
 }
+(function(){                                   // clamp radii so tiny tiles can't throw mid-frame
+  const P2 = CanvasRenderingContext2D.prototype, el = P2.ellipse, ar = P2.arc;
+  P2.ellipse = function(x, y, rx, ry, ...r){ return el.call(this, x, y, Math.max(0, rx), Math.max(0, ry), ...r); };
+  P2.arc = function(x, y, rad, ...r){ return ar.call(this, x, y, Math.max(0, rad), ...r); };
+})();
 function drawUnit(u, fx, fy){
+  try { drawUnitInner(u, fx, fy); }
+  catch (e) { ctx.setTransform(dpr,0,0,dpr,0,0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.shadowBlur = 0; console.error('unit draw', u.type, e); }
+}
+function drawUnitInner(u, fx, fy){
   const onProp = Number.isInteger(fx) && Number.isInteger(fy) && TER[tile(fx,fy).t].prop;
   const cx = fx*T + (onProp ? T*.4 : T/2), cy = fy*T + (onProp ? T*.62 : T/2), S = SIDES[u.side];
   const k = onProp ? .8 : 1;
