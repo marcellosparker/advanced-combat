@@ -1534,7 +1534,10 @@ function figure(c, type, s, side, o){
   if (type === 'rifle'){                                     // Footman: round shield + sword
     const ang = 0.3 + a*1.25;                                 // held up and forward → slash down
     const hx = .1, hy = -.02;
+    // scabbard hanging behind the hip, belt pouch in front
+    rot(-.03, .03, .5, () => { P([[-.012,0],[.012,0],[.009,.1],[0,.112],[-.009,.1]]); fill(lin(-.012,0,.012,.11,['#6b4526','#3a2412'])); P([[-.014,.06],[.014,.06],[.014,.072],[-.014,.072]]); fill(I.gold); });
     soldier(nasalHelm);
+    P([[.035,.012],[.07,.012],[.072,.05],[.037,.05]]); fill(lin(.035,.01,.07,.05,[I.leathL, I.leath])); c.fillStyle = I.gold; circ(.053,.024,.0055); c.fill();
     // sword in hand
     rot(hx, hy, ang, () => {
       P([[-.012,-.004],[.012,-.004],[.012,.045],[-.012,.045]]); fill(I.leath);
@@ -1553,21 +1556,29 @@ function figure(c, type, s, side, o){
     circ(sx, sy, R); c.lineWidth = .014*s; c.strokeStyle = I.steelD; c.stroke(); c.lineWidth = lw; c.strokeStyle = I.ink; c.stroke();
     c.fillStyle = I.steelL; for (let q=0;q<8;q++){ const an = q*Math.PI/4; circ(sx + Math.cos(an)*(R-.012), sy + Math.sin(an)*(R-.012), .006); c.fill(); }
     circ(sx, sy-.005, .026); fill(steel(sx-.03,sy-.03,sx+.02,sy+.02));
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.save(); circ(sx, sy, R); c.clip(); ell(sx-.03, sy-.045, .05, .02, -.5); c.fill(); c.restore();   // varnish glint
   }
   else if (type === 'rocket'){                               // Pikeman: breastplate, kettle helm, two-handed pike
-    const ang = -1.38 + a*1.18, thrust = a*.06;
-    const along = (d) => [.035 + thrust + Math.cos(ang)*d, .02 + Math.sin(ang)*d];
-    rot(.035 + thrust, .02, ang, () => {
-      line([[-.13,0],[.38,0]], I.wood, .02);
-      c.strokeStyle = I.woodD; c.lineWidth = lw*.7; c.beginPath(); c.moveTo(-.1*s,.004*s); c.lineTo(.34*s,.004*s); c.stroke();
-      P([[.37,-.024],[.45,0],[.37,.024],[.355,0]]); fill(steel(.36,-.03,.45,.03));
-      P([[.355,-.012],[.37,-.012],[.37,.012],[.355,.012]]); fill(I.steelD);
-      c.beginPath(); c.moveTo(.33*s,0); c.lineTo(.33*s,-.085*s); c.quadraticCurveTo(.27*s,-.075*s,.21*s,-.06*s); c.lineTo(.25*s,-.035*s); c.lineTo(.2*s,-.015*s); c.lineTo(.33*s,0); c.closePath(); fill(lin(.2,-.09,.33,0,[S.c, S.d]));
-    });
+    const ang = -1.25 + a*1.05, thrust = a*.06, px = .1 + thrust, py = .05;
+    const along = (d) => [px + Math.cos(ang)*d, py + Math.sin(ang)*d];
     soldier(kettleHelm, {plate: true});
-    const [h1x,h1y] = along(.03), [h2x,h2y] = along(.11);
-    arm(-.06, -.055, h1x, h1y, S.d);
-    arm(.05, -.055, h2x, h2y, S.c);
+    c.fillStyle = I.steelL; for (const [rx2, ry2] of [[-.06,-.058],[.04,-.058],[-.063,-.012],[.045,-.012]]){ circ(rx2, ry2, .0055); c.fill(); }   // breastplate rivets
+    arm(-.06, -.055, ...along(.02), S.d);                                                       // far hand low on the shaft
+    rot(px, py, ang, () => {
+      line([[-.12,0],[.4,0]], I.wood, .02);
+      c.strokeStyle = I.woodD; c.lineWidth = lw*.7; c.beginPath(); c.moveTo(-.1*s,.004*s); c.lineTo(.36*s,.004*s); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(-.1*s,-.005*s); c.lineTo(.36*s,-.005*s); c.stroke();
+      // swallowtail pennant just under the head
+      c.beginPath(); c.moveTo(.37*s,0); c.lineTo(.29*s,0); c.lineTo(.27*s,-.05*s); c.lineTo(.3*s,-.042*s); c.lineTo(.285*s,-.075*s); c.quadraticCurveTo(.33*s,-.07*s,.37*s,-.055*s); c.closePath(); fill(lin(.27,-.08,.37,0,[S.c, S.d]));
+      c.strokeStyle = I.gold; c.lineWidth = lw; c.beginPath(); c.moveTo(.355*s,-.004*s); c.lineTo(.355*s,-.055*s); c.stroke();
+      // langets, socket and leaf blade
+      P([[.37,-.014],[.4,-.014],[.4,.014],[.37,.014]]); fill(I.steelD);
+      P([[.4,-.026],[.47,0],[.4,.026],[.385,0]]); fill(steel(.39,-.03,.47,.03));
+      c.strokeStyle = 'rgba(90,100,115,.7)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(.395*s,0); c.lineTo(.455*s,0); c.stroke();
+      // team tassel
+      c.strokeStyle = S.c; c.lineWidth = lw*1.3; c.lineCap = 'round'; for (const dy of [-.01,0,.01]){ c.beginPath(); c.moveTo(.37*s,dy*s); c.lineTo(.355*s,(dy+.04)*s); c.stroke(); }
+    });
+    arm(.05, -.055, ...along(.13), S.c);                                                       // near hand higher up, below the chin
   }
   else if (type === 'scout' || type === 'tank'){              // Rider / Knight on horseback
     const knight = type === 'tank', k = knight ? 1.1 : 1;
@@ -1585,6 +1596,11 @@ function figure(c, type, s, side, o){
       P([[-.07,-.055],[.05,-.055],[.06,.0],[-.08,.0]]); fill(lin(-.08,-.06,.06,0,[S.c, S.d]));
       c.strokeStyle = I.gold; c.lineWidth = lw; c.beginPath(); c.moveTo(-.078*s,-.006*s); c.lineTo(.058*s,-.006*s); c.stroke();
     }
+    // saddle with raised cantle and pommel, stirrup strap
+    P([[-.07,-.06],[.045,-.06],[.05,-.045],[-.075,-.045]]); fill(lin(-.07,-.07,.05,-.04,['#8a5a2c','#4a2e14']));
+    c.beginPath(); c.moveTo(-.075*s,-.05*s); c.quadraticCurveTo(-.085*s,-.085*s,-.06*s,-.09*s); c.lineTo(-.055*s,-.055*s); c.closePath(); fill('#6b4526');
+    c.beginPath(); c.moveTo(.04*s,-.05*s); c.quadraticCurveTo(.06*s,-.08*s,.07*s,-.075*s); c.lineTo(.052*s,-.048*s); c.closePath(); fill('#6b4526');
+    line([[.0,-.05],[.015,.04]], '#3a2412', .006); P([[.0,.035],[.035,.035],[.035,.046],[.0,.046]]); fill(I.steelD);
     // rider
     const rx = -.01, ry = -.06;
     P([[rx-.02,ry+.02],[rx+.02,ry+.02],[rx+.035,ry+.09],[rx+.01,ry+.1]]); fill(knight ? steel(rx,ry,rx+.04,ry+.1) : '#5a4030');
@@ -1611,23 +1627,32 @@ function figure(c, type, s, side, o){
       c.beginPath(); c.moveTo((hx+.05)*s,(hy-.05)*s); c.quadraticCurveTo((hx-.02)*s,(hy-.11)*s,(hx-.08)*s,(hy-.03)*s); c.quadraticCurveTo((hx-.1)*s,(hy+.05)*s,(hx-.06)*s,(hy+.08)*s); c.lineTo((hx+.01)*s,(hy+.07)*s); c.closePath(); fill(lin(hx-.1,hy-.1,hx+.05,hy+.08,[S.c, S.d]));
       face(hx, hy+.005);
       c.beginPath(); c.moveTo((hx-.06)*s,(hy-.0)*s); c.quadraticCurveTo((hx-.04)*s,(hy-.085)*s,(hx+.055)*s,(hy-.045)*s); c.quadraticCurveTo((hx+.02)*s,(hy-.05)*s,(hx-.01)*s,(hy-.04)*s); c.quadraticCurveTo((hx-.045)*s,(hy-.02)*s,(hx-.045)*s,(hy+.03)*s); c.closePath(); fill(lin(hx-.06,hy-.09,hx+.05,hy,[S.c, S.d]));
-      rot(rx+.04, ry-.07, -0.95 + a*1.45, () => { line([[-.06,0],[.26,0]], I.wood, .015); P([[.26,-.015],[.31,0],[.26,.015]]); fill(steel(.26,-.02,.31,.02)); });
-      arm(rx+.02, ry-.09, rx+.05, ry-.07, S.c);
-      line([[rx-.03,ry-.06],[rx-.06,ry-.13]], '#5a3a1c', .02);                // quiver strap & quiver
-      P([[rx-.075,ry-.15],[rx-.045,ry-.15],[rx-.04,ry-.08],[rx-.07,ry-.08]]); fill(I.leath);
+      line([[rx-.03,ry-.06],[rx-.06,ry-.13]], '#5a3a1c', .02);                // quiver strap & quiver with fletchings
+      for (const [qx, qc] of [[-.068, S.c],[-.058, '#f6e7c1'],[-.05, S.c]]){ line([[rx+qx,ry-.15],[rx+qx-.006,ry-.185]], '#8a5a2c', .004); P([[rx+qx-.012,ry-.19],[rx+qx-.0,ry-.19],[rx+qx-.004,ry-.17],[rx+qx-.01,ry-.17]]); fill(qc); }
+      P([[rx-.075,ry-.15],[rx-.045,ry-.15],[rx-.04,ry-.08],[rx-.07,ry-.08]]); fill(lin(rx-.075,ry-.15,rx-.04,ry-.08,[I.leathL, I.leath]));
+      rot(rx+.055, ry-.035, -0.75 + a*1.25, () => { line([[-.08,0],[.27,0]], I.wood, .015); c.strokeStyle = S.c; c.lineWidth = .016*s; c.beginPath(); c.moveTo(.2*s,0); c.lineTo(.24*s,0); c.stroke(); P([[.27,-.016],[.325,0],[.27,.016]]); fill(steel(.26,-.02,.325,.02)); });
+      arm(rx+.015, ry-.09, rx+.055, ry-.035, S.c);
+      c.strokeStyle = '#3a2412'; c.lineWidth = lw*1.1; c.beginPath(); c.moveTo((rx+.055)*s,(ry-.03)*s); c.quadraticCurveTo(.12*s,-.06*s,.19*s,-.09*s); c.stroke();   // reins to the bit
     }
     c.restore();
   }
   else if (type === 'howitzer'){                              // Catapult: braced frame, rope-wound axle, sling arm
     const armAng = -2.35 + a*1.9;
     const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD])); };
+    // ammo: a small pile of stones behind the frame
+    for (const [bx2, by2, br2] of [[-.27,.12,.03],[-.235,.125,.026],[-.255,.092,.025]]){ circ(bx2, by2, br2); fill(lin(bx2-br2,by2-br2,bx2+br2,by2+br2,['#d6d0c4','#8f897c','#6f6a60'])); }
     plank([[-.23,.055],[.21,.055],[.21,.1],[-.23,.1]]);
     c.strokeStyle = 'rgba(42,24,10,.35)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(-.2*s,.075*s); c.lineTo(.18*s,.075*s); c.stroke();
+    for (const bx2 of [-.21,-.06,.06,.19]){ P([[bx2-.01,.053],[bx2+.01,.053],[bx2+.01,.102],[bx2-.01,.102]]); fill(steel(bx2-.01,.05,bx2+.01,.1)); c.fillStyle = I.ink; circ(bx2,.065,.0035); c.fill(); circ(bx2,.09,.0035); c.fill(); }
     plank([[-.07,.06],[-.005,-.11],[.025,-.11],[-.035,.06]]);
     plank([[.09,.06],[.025,-.11],[-.005,-.11],[.06,.06]]);
     plank([[-.03,-.02],[.06,-.02],[.06,.0],[-.03,.0]]);
+    // team cloth draped over the crossbeam with gold fringe
+    c.beginPath(); c.moveTo(-.035*s,-.02*s); c.lineTo(.065*s,-.02*s); c.lineTo(.06*s,.035*s); c.lineTo(.035*s,.025*s); c.lineTo(.015*s,.04*s); c.lineTo(-.01*s,.025*s); c.lineTo(-.03*s,.035*s); c.closePath(); fill(lin(-.03,-.02,.06,.04,[S.c, S.d]));
+    c.fillStyle = I.gold; P([[.0,-.008],[.012,.004],[.0,.016],[-.012,.004]]); c.fill();
     rot(.01,-.1, armAng, () => {
       P([[-.02,-.016],[.27,-.012],[.27,.012],[-.02,.016]]); fill(lin(0,-.02,.27,.02,['#c48a4a', I.woodD]));
+      for (const q of [.16,.22]){ P([[q-.008,-.016],[q+.008,-.016],[q+.008,.016],[q-.008,.016]]); fill(steel(q-.01,-.02,q+.01,.02)); }
       c.strokeStyle = '#d9c08a'; c.lineWidth = lw*1.4; for (const q of [.06,.075,.09]){ c.beginPath(); c.moveTo(q*s,-.016*s); c.lineTo(q*s,.016*s); c.stroke(); }
       c.beginPath(); c.arc(.29*s,0,.05*s,-.2,Math.PI+.2); fill(lin(.24,-.05,.34,.05,['#8a5a2c','#5a3a1c']));
       if (a < .55){ circ(.29,-.035,.042); fill(lin(.25,-.08,.33,.0,['#d6d0c4','#8f897c','#6f6a60'])); c.strokeStyle = 'rgba(42,24,10,.4)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(.275*s,-.05*s); c.lineTo(.29*s,-.03*s); c.lineTo(.305*s,-.045*s); c.stroke(); }
@@ -1646,6 +1671,7 @@ function figure(c, type, s, side, o){
   else if (type === 'flak'){                                  // Ballista: iron-banded stock, recurve limbs, crank
     const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD])); };
     plank([[-.21,.055],[.19,.055],[.19,.1],[-.21,.1]]);
+    for (const bx2 of [-.2,.18]){ P([[bx2-.012,.053],[bx2+.012,.053],[bx2+.012,.102],[bx2-.012,.102]]); fill(steel(bx2-.012,.05,bx2+.012,.1)); }
     plank([[-.04,.06],[-.005,-.04],[.015,-.04],[.045,.06]]);
     rot(0,-.045, -.72, () => {
       P([[-.13,-.018],[.21,-.014],[.21,.014],[-.13,.018]]); fill(lin(-.13,-.02,.21,.02,['#c48a4a', I.woodD]));
@@ -1700,6 +1726,8 @@ function figure(c, type, s, side, o){
     c.fillStyle = 'rgba(255,255,255,.28)'; ell(-.08,-.01,.08,.016); c.fill();
     P([[-.11,-.035],[.0,-.035],[.015,.02],[-.005,.05],[-.115,.05],[-.125,.015]]); fill(team(-.12,-.04,.02,.05));
     c.strokeStyle = I.gold; c.lineWidth = lw*1.1; c.beginPath(); c.moveTo(-.12*s,.04*s); c.lineTo(.0,.04*s); c.stroke();
+    c.fillStyle = I.gold; P([[-.058,-.02],[-.045,.0],[-.058,.02],[-.071,.0]]); c.fill();                     // emblem on the saddle cloth
+    c.strokeStyle = I.gold; c.lineWidth = lw*.9; c.beginPath(); for (let q=0;q<5;q++){ const fx = -.112 + q*.025; c.moveTo(fx*s,.05*s); c.lineTo(fx*s,.062*s); } c.stroke();   // fringe
     for (const [lx, g] of [[.05,.012],[.09,-.012]]){
       P([[lx-.017,.03],[lx+.017,.03],[lx+.013+g,.11],[lx-.013+g,.11]]); fill(lin(lx-.02,.03,lx+.02,.11,['#f1e6cc','#c9b48a']));
       P([[lx-.02+g,.105],[lx+.03+g,.105],[lx+.042+g,.124],[lx+.022+g,.118],[lx+.012+g,.13],[lx+g,.12],[lx-.012+g,.13],[lx-.02+g,.12]]); fill('#f2b93b');
