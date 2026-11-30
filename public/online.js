@@ -321,5 +321,5 @@ const Online = (() => {
   return { configured, track, init, openAccount, openHistory, openLeaderboard, openFeedback, onGameOver, signedIn };
 })();
 document.getElementById('acctBtn').onclick = () => Online.openAccount();
-document.getElementById('fbBtn').onclick = () => Online.openFeedback();
+const fbBtn = document.getElementById('fbBtn'); if (fbBtn) fbBtn.onclick = () => Online.openFeedback();
 Online.init();
