@@ -1,0 +1,23 @@
+{
+ "name": "Battlemax",
+ "short_name": "Battlemax",
+ "description": "Free turn-based tactics in your browser.",
+ "start_url": "/",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#24160c",
+ "theme_color": "#24160c",
+ "icons": [
+  {
+   "src": "/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
