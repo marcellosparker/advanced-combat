@@ -1891,20 +1891,36 @@ function battleScenery(ter, x0, w, h, left){
   }
   c.restore();
 }
+// Painted battle backdrops (public/bg/*.webp), loaded after the page settles so they never delay startup.
+const BG_FILE = {'.':'plain', f:'forest', m:'mountain', '=':'road', b:'bridge', '~':'river', w:'sea', c:'city', F:'factory', H:'castle'};
+const BG_IMG = {};
+function battleBg(ter){ const im = BG_IMG[BG_FILE[ter]]; return im && im.complete && im.naturalWidth ? im : null; }
+function loadBattleBgs(){ for (const k of new Set(Object.values(BG_FILE))){ if (BG_IMG[k]) continue; const im = new Image(); im.decoding = 'async'; im.src = '/bg/' + k + '.webp'; BG_IMG[k] = im; } }
+window.addEventListener('load', () => setTimeout(loadBattleBgs, 1200));
 function sceneSide(rec, which, t, P, w, h){
   const left = which === 'a';
   const type = rec[which+'Type'], side = rec[which+'Side'], ter = rec[which+'Ter'];
   const hp0 = rec[which+'Hp0'], hp1 = rec[which+'Hp1'];
   const x0 = left ? 0 : w/2, S = SIDES[side];
-  // backdrop
-  const sky = bctx.createLinearGradient(0,0,0,h*.62);
-  sky.addColorStop(0, left ? '#5aa8e6' : '#e6a25a'); sky.addColorStop(1, '#fff1cf');
-  bctx.fillStyle = sky; bctx.fillRect(x0,0,w/2,h*.62);
-  battleScenery(ter, x0, w, h, left);
-  if (ter === 'f'){ for (let i=0;i<6;i++) pine(bctx, x0 + w*(.04 + i*.085), h*.63, h*(.2 + hash(i+(left?0:7))*.12)); }
-  bctx.fillStyle = TERCOL[ter] || '#111d31'; bctx.fillRect(x0, h*.62, w/2, h*.38);
-  bctx.strokeStyle = 'rgba(0,0,0,.12)'; bctx.lineWidth = 1; for (let i=1;i<6;i++){ const gy = h*.62 + h*.38*(i/6)**1.6; bctx.beginPath(); bctx.moveTo(x0, gy); bctx.lineTo(x0 + w/2, gy); bctx.stroke(); }
-  bctx.fillStyle = '#2a180a'; bctx.fillRect(x0, h*.62, w/2, 3);
+  // backdrop: painted terrain panel (mirrored for the right side); vector scenery is the fallback while it loads
+  const bg = battleBg(ter);
+  if (bg){
+    bctx.save(); bctx.beginPath(); bctx.rect(x0, 0, w/2, h); bctx.clip();
+    const sc = Math.max((w/2) / bg.width, h / bg.height), dw = bg.width*sc, dh = bg.height*sc;
+    const dy = Math.min(0, Math.max(h - dh, h*.62 - dh*.6));          // keep the painted ground line near the units' feet
+    if (left) bctx.drawImage(bg, x0 + (w/2 - dw)/2, dy, dw, dh);
+    else { bctx.translate(x0 + w/2, 0); bctx.scale(-1, 1); bctx.drawImage(bg, (w/2 - dw)/2, dy, dw, dh); }
+    bctx.restore();
+  } else {
+    const sky = bctx.createLinearGradient(0,0,0,h*.62);
+    sky.addColorStop(0, left ? '#5aa8e6' : '#e6a25a'); sky.addColorStop(1, '#fff1cf');
+    bctx.fillStyle = sky; bctx.fillRect(x0,0,w/2,h*.62);
+    battleScenery(ter, x0, w, h, left);
+    if (ter === 'f'){ for (let i=0;i<6;i++) pine(bctx, x0 + w*(.04 + i*.085), h*.63, h*(.2 + hash(i+(left?0:7))*.12)); }
+    bctx.fillStyle = TERCOL[ter] || '#111d31'; bctx.fillRect(x0, h*.62, w/2, h*.38);
+    bctx.strokeStyle = 'rgba(0,0,0,.12)'; bctx.lineWidth = 1; for (let i=1;i<6;i++){ const gy = h*.62 + h*.38*(i/6)**1.6; bctx.beginPath(); bctx.moveTo(x0, gy); bctx.lineTo(x0 + w/2, gy); bctx.stroke(); }
+    bctx.fillStyle = '#2a180a'; bctx.fillRect(x0, h*.62, w/2, 3);
+  }
   // HP shown
   let hpShow = disp(hp0);
   const hitWin = left ? P.hit2 : P.hit1;
@@ -2022,6 +2038,7 @@ function battleTimeline(rec){
 }
 let battleSkip = null;
 function playBattle(rec){
+  loadBattleBgs();
   return new Promise(res => {
     const w = Math.min(window.innerWidth - 24, 560), h = Math.round(Math.min(300, w*.62));
     const d = window.devicePixelRatio || 1;
