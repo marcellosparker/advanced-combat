@@ -313,6 +313,14 @@ li{margin:3px 0}
 header .logoimg{height:58px;width:auto;display:block;margin:-6px 0 -6px -4px;filter:drop-shadow(0 2px 0 #2a180a)}
 @media (max-width:480px){header .logoimg{height:46px}}
 .card.scroll .mtitle .mlogo{width:min(300px,82%);height:auto;display:block;filter:drop-shadow(0 3px 2px rgba(42,24,10,.35))}
+.cov{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;padding:1px 8px 1px 6px;border-radius:999px;background:#2f6b3a1f;border:1px solid #2f6b3a66;color:#24502c;font-size:12.5px;font-weight:600;white-space:nowrap}
+.cov svg{color:#2f6b3a;flex:none}
+.cov .pips{display:inline-flex;gap:2px}
+.cov .pips i{width:7px;height:9px;border-radius:2px;background:#2a180a26;display:block}
+.cov .pips i.on{background:#3e8a4b;box-shadow:inset 0 -2px 0 #24502c}
+#info .cov b{color:#24502c}
+.cov.none{background:#2a180a12;border-color:#2a180a33;color:#6b4a2a}
+.cov.none svg{color:#a07c55}
 </style>
 </head>
 <body>
@@ -1239,9 +1247,18 @@ function setPanel(html, btns){
     el.onclick = x.f; b.appendChild(el);
   }
 }
-function tileInfo(x,y){
+// Cover: each level cuts damage taken by 10% (less when the unit is hurt). Shown as a shield meter with plain words.
+const COVER_WORD = ['No cover','Light cover','Good cover','Strong cover','Fortress'];
+function coverHTML(n, hp, air){
+  if (air) return `<span class="cov none">${shieldIco()}Flying · no cover</span>`;
+  const pips = Array.from({length:Math.max(4,n)}, (_,i) => `<i class="${i<n?'on':''}"></i>`).join('');
+  const cut = n * (hp == null ? 10 : disp(hp));
+  return `<span class="cov${n?'':' none'}" title="Each shield cuts damage taken by 10% at full health">${shieldIco()}<span class="pips">${pips}</span>${COVER_WORD[Math.min(4,n)]}${n ? ` · <b>−${cut}%</b> damage taken` : ''}</span>`;
+}
+function shieldIco(){ return '<svg width="12" height="13" viewBox="0 0 12 13" aria-hidden="true"><path d="M6 .8 11 2.6v3.6c0 3-2.2 5.1-5 6-2.8-.9-5-3-5-6V2.6Z" fill="currentColor"/></svg>'; }
+function tileInfo(x,y,u){
   const t = tile(x,y), d = TER[t.t];
-  let s = `<b>${d.n}</b> · ${'★'.repeat(d.s) || '☆ 0'}`;
+  let s = `<b>${d.n}</b> ` + (u ? coverHTML(starsAt(u,x,y), u.hp, U[u.type].air) : coverHTML(d.s));
   if (d.prop) s += ` · ${t.owner ? SIDES[t.owner].n : 'Neutral'}` + (t.cap < 20 ? ` · capture ${20-t.cap}/20` : '');
   return s;
 }
@@ -1264,7 +1281,7 @@ function updatePanel(){
     btns.push(endBtn);
     setPanel(html, btns);
   } else if (ui.mode === 'move'){
-    setPanel(unitInfo(ui.sel) + '<br>On: ' + tileInfo(ui.sel.x, ui.sel.y) + '<br>Tap a highlighted tile (or the unit itself to stay). Move onto a damaged unit of the same type to Join.', [{l:'Cancel', f:clearUI}]);
+    setPanel(unitInfo(ui.sel) + '<br>On: ' + tileInfo(ui.sel.x, ui.sel.y, ui.sel) + '<br>Tap a highlighted tile (or the unit itself to stay). Move onto a damaged unit of the same type to Join.', [{l:'Cancel', f:clearUI}]);
   } else if (ui.mode === 'action'){
     const u = ui.sel, moved = (u.x!==ui.ox || u.y!==ui.oy);
     const partner = moved ? joinPartner(u) : null;
@@ -1286,7 +1303,7 @@ function updatePanel(){
     setPanel('Tap a red target to see the damage forecast.', [{l:'Back', f:() => { ui.mode='action'; ui.targets=null; updatePanel(); render(); }}]);
   } else if (ui.mode === 'preview'){
     const a = ui.sel, d = ui.target, f = forecast(a,d);
-    let html = `<b>${U[a.type].n}</b> → <b style="color:${SIDES[d.side].c}">${U[d.type].n}</b> (${disp(d.hp)} HP, ${starsAt(d,d.x,d.y)}★)<br>`;
+    let html = `<b>${U[a.type].n}</b> → <b style="color:${SIDES[d.side].c}">${U[d.type].n}</b> (${disp(d.hp)} HP)<br>On ${TER[tile(d.x,d.y).t].n} ${coverHTML(starsAt(d,d.x,d.y), d.hp, U[d.type].air)}<br>`;
     html += `Deal <b>${f.dmin}${f.dmax!==f.dmin?'–'+f.dmax:''}%</b>` + (f.kill ? ' · <b style="color:#7fe08a">can destroy</b>' : '');
     html += f.counter ? ` · Take <b>${f.cmin}${f.cmax!==f.cmin?'–'+f.cmax:''}%</b> back` : ' · no counter';
     setPanel(html, [
@@ -1334,11 +1351,11 @@ function onTap(x, y){
       ui = {mode:'move', sel:u, reach:reach(u, VIEW), cursor:[x,y]};
     } else if (u && u.side !== G.turn){
       ui.danger = threatSet(u);
-      ui.info = unitInfo(u) + '<br><span style="color:#ff8a78">Red = where it can strike next turn.</span><br>' + tileInfo(x,y);
+      ui.info = unitInfo(u) + '<br><span style="color:#ff8a78">Red = where it can strike next turn.</span><br>' + tileInfo(x,y,u);
     } else if (!u && t.t==='F' && t.owner===G.turn && !unitAt(x,y)){
       openBuild(x,y);
     } else {
-      ui.info = (u ? unitInfo(u) + '<br>' : '') + tileInfo(x,y);
+      ui.info = (u ? unitInfo(u) + '<br>' : '') + tileInfo(x,y,u);
     }
   } else if (ui.mode === 'move'){
     const k = key(x,y);
@@ -2240,7 +2257,7 @@ function help(){
   <li><b>Capture:</b> Footmen and Pikemen capture. A property has 20 points; each capture removes the unit’s HP. Leave or die and it resets.</li>
   <li><b>Each unit</b> moves once, then Fires, Captures or Waits. New units act next turn.</li>
   <li><b>Damage</b> scales with the attacker’s HP. Surviving direct-range defenders counterattack at their reduced HP — strike first.</li>
-  <li><b>Terrain stars</b> cut damage taken by 10% each at full HP (less when hurt). Griffins get no cover.</li>
+  <li><b>Cover</b> (the green shields) — each shield cuts damage taken by 10% at full health, less when hurt. Roads and rivers give none; plains 1, forests 2, cities and factories 3, mountains and HQs 4. Griffins get no cover.</li>
   <li><b>Catapults</b> hit at range 2–3, can’t move and fire in one turn, and never counter.</li>
   <li><b>Join:</b> move a unit onto a damaged unit of the same type to merge their HP (max 10). Extra HP is refunded as funds.</li>
   <li><b>Repair:</b> ground units on your own property heal 2 HP per turn (costs 10% of unit price per HP).</li>
