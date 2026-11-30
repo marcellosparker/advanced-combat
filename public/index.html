@@ -332,10 +332,13 @@ header .logoimg{margin:-6px 0 !important}
 .co[data-s="blue"] .top{flex-direction:row-reverse}
 .co[data-s="blue"] .meter{transform:scaleX(-1)}
 .co{position:relative;overflow:visible}
-.co .av{margin:-12px 0 -12px -10px;border:3px solid #2a180a !important;box-shadow:0 0 0 2px #c8902e,0 3px 0 2px #2a180a;z-index:1}
-.co[data-s="blue"] .av{margin:-12px -10px -12px 0}
+.co .av{margin:-12px 0 -12px -16px;border:3px solid #2a180a !important;box-shadow:0 0 0 2px #c8902e,0 3px 0 2px #2a180a;z-index:1}
+.co[data-s="blue"] .av{margin:-12px -16px -12px 0}
+/* outer end of each card is a half-circle centred on the portrait, so no card corners peek out */
+.co[data-s="red"]{border-top-left-radius:23px !important;border-bottom-left-radius:23px !important}
+.co[data-s="blue"]{border-top-right-radius:23px !important;border-bottom-right-radius:23px !important}
 .co.turn .av{box-shadow:0 0 0 2px #f2b93b,0 0 10px 2px #f2b93baa,0 3px 0 2px #2a180a}
-@media (max-width:480px){.co .av{width:50px !important;height:50px !important;margin:-11px 0 -11px -8px}.co[data-s="blue"] .av{margin:-11px -8px -11px 0}}
+@media (max-width:480px){.co .av{width:50px !important;height:50px !important;margin:-11px 0 -11px -13px}.co[data-s="blue"] .av{margin:-11px -13px -11px 0}}
 </style>
 </head>
 <body>
