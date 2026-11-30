@@ -321,6 +321,8 @@ header .logoimg{height:58px;width:auto;display:block;margin:-6px 0 -6px -4px;fil
 #info .cov b{color:#24502c}
 .cov.none{background:#2a180a12;border-color:#2a180a33;color:#6b4a2a}
 .cov.none svg{color:#a07c55}
+.capwarn{color:#b03a22;font-weight:700}
+.card.scroll ul.caplist{color:#3a2208;text-align:left;margin:6px auto 10px;max-width:320px}
 </style>
 </head>
 <body>
@@ -1134,8 +1136,14 @@ function drawUnitInner(u, fx, fy){
     ctx.fillText(hp, cx+T*.27, cy+T*.29);
   }
   if (tile(u.x,u.y).capBy === u.id && !(moving && moving.u===u)){
-    ctx.fillStyle='#f2b93b'; ctx.font=`800 ${Math.round(T*.22)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle';
-    ctx.fillText('⚑', cx-T*.3, cy+T*.3);
+    const todo = !u.acted && u.side === G.turn && !isAI(u.side) && !G.over;
+    const pul = todo && !reduceMotion ? .5 + .5*Math.sin(performance.now()/180) : 0;
+    const bx = cx-T*.3, by = cy+T*.3, br = T*(.15 + .03*pul);
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI*2);
+    ctx.fillStyle = todo ? '#c0392b' : '#2a180a'; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, T*.04); ctx.strokeStyle = todo ? `rgba(255,231,168,${.7+.3*pul})` : 'rgba(242,185,59,.7)'; ctx.stroke();
+    ctx.fillStyle = todo ? '#fff' : '#f2b93b'; ctx.font=`800 ${Math.round(T*.2)}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('⚑', bx, by + T*.01);
   }
 }
 let VIEW = null;
@@ -1275,6 +1283,8 @@ function updatePanel(){
     const s = G.turn, c = coOf(s);
     const ready = G.units.filter(u => u.side===s && !u.acted).length;
     let html = ui.info || `Tap a unit to move it, or an empty factory to build. <b>${ready}</b> unit${ready===1?'':'s'} ready · income ${income(s).toLocaleString()} G.`;
+    const pcn = ui.info ? 0 : pendingCaptures(s).length;
+    if (pcn) html += `<br><span class="capwarn">⚑ ${pcn} capture${pcn>1?'s':''} still to finish — tap the flagged unit${pcn>1?'s':''} and choose Capture.</span>`;
     const btns = [];
     if (canPower(s,'scop')) btns.push({l:'⚡ ' + c.scop.n, c:'pow', f:() => confirmPower(s,'scop')});
     if (canPower(s,'cop')) btns.push({l:'⚡ ' + c.cop.n, c:'pow', f:() => confirmPower(s,'cop')});
@@ -2189,6 +2199,7 @@ function coInfo(s){
   modal('<h2>Commanders</h2>' + h, false, 'scroll left');
   $('mClose').onclick = closeModal;
 }
+function pendingCaptures(s){ return G.units.filter(u => u.side === s && !u.acted && canCapture(u) && tile(u.x,u.y).capBy === u.id); }
 function confirmEnd(){
   const s = G.turn;
   const ready = G.units.filter(u => u.side === s && !u.acted).length;
@@ -2196,6 +2207,22 @@ function confirmEnd(){
   const notes = [];
   if (ready) notes.push(`<b>${ready}</b> unit${ready===1?' hasn’t':'s haven’t'} acted yet.`);
   if (pwrReady) notes.push('Your commander power is ready and unused.');
+  const pc = pendingCaptures(s);
+  if (pc.length){
+    const list = pc.map(u => { const t = tile(u.x,u.y); return `<li><b>${U[u.type].n}</b> on ${t.owner ? SIDES[t.owner].n + ' ' : ''}${TER[t.t].n} — ${20 - t.cap}/20 captured, this turn adds ${Math.min(t.cap, Math.floor(disp(u.hp)*capMul(u.side)))}</li>`; }).join('');
+    modal(`<h2>⚑ Unfinished capture${pc.length>1?'s':''}</h2><p>${pc.length===1?'This unit is':'These units are'} partway through a capture and ${pc.length===1?'hasn’t':'haven’t'} acted:</p><ul class="caplist">${list}</ul>
+      <div class="row"><button class="pri" id="mCap">Capture &amp; end turn</button></div>
+      <div class="row"><button id="mGo">End turn anyway</button><button id="mClose">Keep playing</button></div>`, false, 'scroll');
+    $('mCap').onclick = () => {
+      closeModal(); clearUI();
+      for (const u of pc){ if (G.over) break; doCapture(u); u.acted = true; }
+      save(); refresh();
+      if (!G.over) setTimeout(endTurn, 650);
+    };
+    $('mGo').onclick = () => { closeModal(); clearUI(); endTurn(); };
+    $('mClose').onclick = closeModal;
+    return;
+  }
   modal(`<h2>End your turn?</h2><p>${notes.join(' ') || 'All units have acted.'}</p>
     <div class="row"><button class="pri" id="mGo">End turn</button><button id="mClose">Keep playing</button></div>`, false, 'scroll');
   $('mGo').onclick = () => { closeModal(); clearUI(); endTurn(); };
