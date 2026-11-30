@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Battlemax</title>
 <meta name="theme-color" content="#24160c">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -39,7 +39,12 @@ button.icon{padding:6px 10px;display:inline-flex;align-items:center;justify-cont
 button.acct{display:inline-flex;align-items:center;color:#ffffff}
 header button{flex:none;min-width:40px;justify-content:center}
 header .chip{flex:0 1 auto;min-width:0}
-#board{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);align-self:center}
+#board{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);align-self:center;box-sizing:content-box;touch-action:none}
+html,body{touch-action:pan-x pan-y}
+#zoomUI{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:6px;z-index:2}
+#zoomUI button{width:34px;height:34px;min-width:0;padding:0;border-radius:9px;font-size:20px;line-height:1;font-weight:800;color:#f4e2b8;background:rgba(42,24,10,.72);border:2px solid #c8902e;box-shadow:0 2px 0 #2a180a;display:flex;align-items:center;justify-content:center}
+#zoomUI button:disabled{opacity:.35}
+#zoomUI .zfit{font-size:11px;letter-spacing:.02em}
 canvas{display:block;touch-action:manipulation}
 #panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:96px}
 #info{color:var(--mute);min-height:20px}
@@ -320,7 +325,7 @@ header .logoimg{height:58px;width:auto;display:block;margin:-6px 0 -6px -4px;fil
     <button class="icon" id="menuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </header>
   <div id="coBar"></div>
-  <div id="board"><canvas id="cv"></canvas></div>
+  <div id="board"><canvas id="cv"></canvas><div id="zoomUI"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">&minus;</button><button id="zFit" class="zfit" aria-label="Reset zoom">1&times;</button></div></div>
   <div id="panel">
     <div id="info"></div>
     <div id="btns"></div>
@@ -696,6 +701,12 @@ function endTurn(){
 const cv = document.getElementById('cv');
 let ctx = cv.getContext('2d');
 let T = 32, dpr = 1;
+// ---------- board sizing + map-only zoom ----------
+// T0 = tile size that fits the screen; T = T0 * zoom (what everything draws with). The board box stays T0-sized
+// and the canvas pans inside it, so the header and the action panel never move.
+const board = document.getElementById('board');
+let T0 = 0, ZM = 1, panX = 0, panY = 0;
+const ZMAX = 2.6;
 function resize(){
   // pinch-zoom on phones shrinks innerWidth/innerHeight; keep the board as laid out while zoomed
   const vv = window.visualViewport;
@@ -704,13 +715,98 @@ function resize(){
   const vw = de.clientWidth || window.innerWidth, vh = de.clientHeight || window.innerHeight;
   const avail = Math.min(vw - 18, 704);
   const availH = vh - 270;
-  T = Math.max(20, Math.floor(Math.min(avail / W, availH / H)));
-  dpr = window.devicePixelRatio || 1;
-  cv.width = W*T*dpr; cv.height = H*T*dpr;
-  cv.style.width = W*T + 'px'; cv.style.height = H*T + 'px';
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  render();
+  const oldT0 = T0;
+  T0 = Math.max(20, Math.floor(Math.min(avail / W, availH / H)));
+  if (oldT0 && oldT0 !== T0){ panX *= T0/oldT0; panY *= T0/oldT0; }
+  board.style.width = W*T0 + 'px'; board.style.height = H*T0 + 'px';
+  sizeCanvas();
 }
+function sizeCanvas(){
+  // the canvas is only as big as the visible board; zoom just changes T and the pan offset used when drawing
+  T = Math.max(T0, Math.round(T0 * ZM));
+  dpr = window.devicePixelRatio || 1;
+  const w = Math.round(W*T0*dpr), h = Math.round(H*T0*dpr);
+  if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  cv.style.width = W*T0 + 'px'; cv.style.height = H*T0 + 'px';
+  clampPan(); zoomUI(); render();
+}
+function clampPan(){
+  panX = Math.min(Math.max(0, panX), Math.max(0, W*T - W*T0));
+  panY = Math.min(Math.max(0, panY), Math.max(0, H*T - H*T0));
+}
+let panRaf = 0;
+function applyPan(){ if (!panRaf) panRaf = requestAnimationFrame(() => { panRaf = 0; render(); }); }
+function mapXform(){ ctx.setTransform(dpr,0,0,dpr,-panX*dpr,-panY*dpr); }
+function zoomUI(){
+  const zi = document.getElementById('zIn'), zo = document.getElementById('zOut'), zf = document.getElementById('zFit'); if (!zi) return;
+  const z = T / T0;
+  zi.disabled = z >= ZMAX - .01; zo.disabled = z <= 1.001; zf.style.display = z > 1.001 ? '' : 'none';
+}
+// zoom to z keeping the board point (px,py) (relative to the board's top-left) fixed on screen
+function zoomTo(z, px, py){
+  z = Math.min(ZMAX, Math.max(1, z));
+  if (px == null){ px = W*T0/2; py = H*T0/2; }
+  const wx = (panX + px) / T, wy = (panY + py) / T;
+  ZM = z; T = Math.max(T0, Math.round(T0 * ZM));
+  panX = wx*T - px; panY = wy*T - py;
+  sizeCanvas();
+}
+// keep a tile in view while zoomed (used when the computer moves units)
+function ensureVisible(x, y){
+  if (T <= T0) return;
+  const m = T*.6, l = x*T, t = y*T;
+  if (l - m >= panX && l + T + m <= panX + W*T0 && t - m >= panY && t + T + m <= panY + H*T0) return;
+  panX = l + T/2 - W*T0/2; panY = t + T/2 - H*T0/2; clampPan(); applyPan();
+}
+(function(){
+  const ptrs = new Map(); let g = null; window._suppressTap = false;
+  const local = e => { const r = board.getBoundingClientRect(); return [e.clientX - r.left - board.clientLeft, e.clientY - r.top - board.clientTop]; };
+  const pair = () => { const [a, b] = [...ptrs.values()]; return { mx:(a[0]+b[0])/2, my:(a[1]+b[1])/2, d:Math.hypot(a[0]-b[0], a[1]-b[1]) || 1 }; };
+  const startPinch = () => { const p = pair(); g = { k:'pinch', d0:p.d, mx0:p.mx, my0:p.my, px0:panX, py0:panY, T:T }; };
+  board.addEventListener('pointerdown', e => {
+    if (e.target.closest('#zoomUI')) return;
+    if (e.isPrimary || !ptrs.size){ ptrs.clear(); g = null; window._suppressTap = false; }   // a primary pointer starts a fresh gesture
+    ptrs.set(e.pointerId, local(e));
+    if (ptrs.size === 2){ window._suppressTap = true; startPinch(); }
+    else if (ptrs.size === 1) g = { k:'pan', x0:ptrs.get(e.pointerId)[0], y0:ptrs.get(e.pointerId)[1], px0:panX, py0:panY, moved:false };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!ptrs.has(e.pointerId) || !g) return;
+    ptrs.set(e.pointerId, local(e));
+    if (g.k === 'pinch' && ptrs.size >= 2){
+      const p = pair();
+      const wx = (g.px0 + g.mx0) / g.T, wy = (g.py0 + g.my0) / g.T;   // tile point under the starting midpoint
+      ZM = Math.min(ZMAX, Math.max(1, (g.T / T0) * p.d / g.d0));
+      T = Math.max(T0, Math.round(T0 * ZM));
+      panX = wx*T - p.mx; panY = wy*T - p.my; clampPan(); zoomUI(); applyPan();
+    } else if (g.k === 'pan'){
+      const [x, y] = ptrs.get(e.pointerId);
+      if (!g.moved && Math.hypot(x - g.x0, y - g.y0) > 8) g.moved = true;
+      if (g.moved && T > T0){ window._suppressTap = true; panX = g.px0 - (x - g.x0); panY = g.py0 - (y - g.y0); clampPan(); applyPan(); }
+    }
+  });
+  const end = e => {
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.delete(e.pointerId);
+    if (g && g.k === 'pinch' && ptrs.size < 2){
+      if (ptrs.size === 1){ const v = [...ptrs.values()][0]; g = { k:'pan', x0:v[0], y0:v[1], px0:panX, py0:panY, moved:true }; }
+      else g = null;
+    } else if (!ptrs.size) g = null;
+  };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  board.addEventListener('wheel', e => {
+    e.preventDefault();
+    const [x, y] = local(e);
+    zoomTo((T / T0) * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0025)), x, y);
+  }, { passive:false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('gesturechange', e => e.preventDefault());
+  document.addEventListener('dblclick', e => { if (e.target.closest('#board')) e.preventDefault(); });
+  const step = f => zoomTo((T / T0) * f);
+  document.getElementById('zIn').onclick = () => step(1.4);
+  document.getElementById('zOut').onclick = () => step(1/1.4);
+  document.getElementById('zFit').onclick = () => zoomTo(1);
+})();
 let anims = [], moving = null, raf = 0;
 function kick(){ if (!raf) raf = requestAnimationFrame(loop); }
 function loop(){ raf = 0; render(); if (anims.length || moving) kick(); }
@@ -722,9 +818,10 @@ function pulseTick(){
 }
 setTimeout(pulseTick, 500);
 function floatText(x,y,txt,col){ anims.push({k:'txt',x,y,txt,col,t0:performance.now()}); kick(); }
-function boom(x,y){ anims.push({k:'boom',x,y,t0:performance.now()}); kick(); }
+function boom(x,y){ if (G && isAI(G.turn)) ensureVisible(x, y); anims.push({k:'boom',x,y,t0:performance.now()}); kick(); }
 function animateMove(u, path){
   if (path.length < 2) return Promise.resolve();
+  if (path && path.length && isAI(u.side)){ const q = path[path.length-1]; ensureVisible(q[0], q[1]); }
   return new Promise(res => { moving = {u, path, t0:performance.now(), res}; kick(); });
 }
 
@@ -991,7 +1088,7 @@ function propBadge(t, x, y, R){
 })();
 function drawUnit(u, fx, fy){
   try { drawUnitInner(u, fx, fy); }
-  catch (e) { ctx.setTransform(dpr,0,0,dpr,0,0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.shadowBlur = 0; console.error('unit draw', u.type, e); }
+  catch (e) { mapXform(); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.shadowBlur = 0; console.error('unit draw', u.type, e); }
 }
 function drawUnitInner(u, fx, fy){
   const onProp = Number.isInteger(fx) && Number.isInteger(fy) && TER[tile(fx,fy).t].prop;
@@ -1038,8 +1135,10 @@ function render(){
   if (!G) return;
   const now = performance.now();
   VIEW = viewVis();
-  ctx.clearRect(0,0,W*T,H*T);
-  for (let y=0;y<H;y++) for (let x=0;x<W;x++) drawTile(x,y);
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height); mapXform();
+  const x0 = Math.max(0, Math.floor(panX/T) - 1), x1 = Math.min(W-1, Math.ceil((panX + W*T0)/T)),
+        y0 = Math.max(0, Math.floor(panY/T) - 1), y1 = Math.min(H-1, Math.ceil((panY + H*T0)/T));
+  for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) drawTile(x,y);
   if (VIEW){
     ctx.fillStyle='rgba(30,18,6,.48)';
     for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (!VIEW.R.has(key(x,y))) ctx.fillRect(x*T,y*T,T,T);
@@ -1272,8 +1371,9 @@ function onTap(x, y){
   updatePanel(); render();
 }
 cv.addEventListener('click', e => {
-  const r = cv.getBoundingClientRect();
-  const x = Math.floor((e.clientX - r.left) / (r.width / W)), y = Math.floor((e.clientY - r.top) / (r.height / H));
+  if (window._suppressTap){ window._suppressTap = false; return; }
+  const r = cv.getBoundingClientRect(), k = r.width / (W*T0);   // k ≈ 1 unless the page itself is scaled
+  const x = Math.floor(((e.clientX - r.left)/k + panX) / T), y = Math.floor(((e.clientY - r.top)/k + panY) / T);
   if (inb(x,y)) onTap(x,y);
 });
 function threatSet(e){
