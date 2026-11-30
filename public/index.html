@@ -331,6 +331,11 @@ header .logoimg{margin:-6px 0 !important}
 .co[data-s="blue"]{flex-direction:row-reverse !important;text-align:right}
 .co[data-s="blue"] .top{flex-direction:row-reverse}
 .co[data-s="blue"] .meter{transform:scaleX(-1)}
+.co{position:relative;overflow:visible}
+.co .av{margin:-12px 0 -12px -10px;border:3px solid #2a180a !important;box-shadow:0 0 0 2px #c8902e,0 3px 0 2px #2a180a;z-index:1}
+.co[data-s="blue"] .av{margin:-12px -10px -12px 0}
+.co.turn .av{box-shadow:0 0 0 2px #f2b93b,0 0 10px 2px #f2b93baa,0 3px 0 2px #2a180a}
+@media (max-width:480px){.co .av{width:50px !important;height:50px !important;margin:-11px 0 -11px -8px}.co[data-s="blue"] .av{margin:-11px -8px -11px 0}}
 </style>
 </head>
 <body>
@@ -1237,7 +1242,7 @@ function renderCoBar(){
   let h = '';
   for (const s of ['red','blue']){
     const c = coOf(s);
-    h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 36)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
+    h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 56)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
   }
   const t = G.turn;
   const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><span class="dot" style="background:${SIDES[t].c}"></span>${G.funds[t].toLocaleString()} G</span></div>`;
