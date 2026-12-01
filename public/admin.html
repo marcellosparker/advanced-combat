@@ -113,6 +113,10 @@ button:disabled{opacity:.5}
       <p class="muted" style="margin:0 0 6px">Each visit's source: a <code>?ref=</code> or <code>utm_source</code> tag if the link had one, otherwise the site that linked here, otherwise “direct”. “In a frame” counts visits from embeds such as the itch.io page. Automated browsers aren’t counted. Same period as the charts.</p>
       <div id="t-sources"></div></div>
 
+    <div class="card sec"><h3 style="margin-top:0">Maps</h3>
+      <p class="muted" style="margin:0 0 6px">Games per battlefield, same period as the charts. Games from before the map picker count as Twin Rivers. Player win rate is for finished games against the AI.</p>
+      <div id="t-maps"></div></div>
+
     <div class="card sec">
       <div class="tabs" id="tabs">
         <button data-t="users" class="on">Players</button>
@@ -179,14 +183,14 @@ async function boot(){
 async function load(){
   $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
   const days = +$('range').value;
-  const [ov, daily, users, fb, games, src] = await Promise.all([
+  const [ov, daily, users, fb, games, src, maps] = await Promise.all([
     sb.rpc('admin_overview'), sb.rpc('admin_daily', { days_back: days }), sb.rpc('admin_users'),
-    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days })
+    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days }), sb.rpc('admin_maps', { days_back: days })
   ]);
   $('refresh').disabled = false; $('refresh').textContent = 'Refresh';
   const err = [ov, daily, users, fb, games].find(r => r.error);
   if (err) { $('note').textContent = 'Couldn’t load: ' + err.error.message; return; }
-  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [] };
+  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [], maps: (maps && !maps.error && maps.data) || [] };
   render();
 }
 $('refresh').onclick = load;
@@ -222,7 +226,23 @@ function render(){
   lineChart($('cActivity'), days, act);
   lineChart($('cActive'), days, [{name:'Active players', color:'var(--series-1)', values:D.daily.map(d => d.active_users)}]);
 
-  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources();
+  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps();
+}
+const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta' };
+function renderMaps(){
+  const known = Object.keys(MAP_NAMES), got = Object.fromEntries(D.maps.map(r => [r.map, r]));
+  const rows = known.concat(D.maps.map(r => r.map).filter(m => !known.includes(m))).map(m => {
+    const r = got[m] || { map:m, started:0, devices:0, vs_ai:0, hot_seat:0, finished:0, ai_finished:0, ai_won:0, avg_days:null };
+    return Object.assign({}, r, { completion: r.started ? r.finished / r.started : null, win_rate: r.ai_finished ? r.ai_won / r.ai_finished : null });
+  });
+  sortable($('t-maps'), rows, [
+    {k:'map', l:'Map', html:r => `<b>${esc(MAP_NAMES[r.map] || r.map)}</b>`},
+    {k:'started', l:'Games started', num:1}, {k:'devices', l:'Devices', num:1},
+    {k:'vs_ai', l:'Vs AI', num:1}, {k:'hot_seat', l:'Pass & play', num:1},
+    {k:'finished', l:'Finished', num:1}, {k:'completion', l:'Completion', num:1, html:r => pct(r.completion == null ? null : Math.round(100*r.completion))},
+    {k:'win_rate', l:'Player win rate', num:1, html:r => pct(r.win_rate == null ? null : Math.round(100*r.win_rate))},
+    {k:'avg_days', l:'Avg days', num:1, html:r => r.avg_days == null ? '—' : r.avg_days}
+  ], {sort:'started', empty:'No games in this period'});
 }
 function renderSources(){
   const rows = D.sources.map(r => Object.assign({}, r, { play_rate: r.visits ? r.games_started / r.visits : null }));

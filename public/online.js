@@ -111,7 +111,7 @@ const Online = (() => {
   async function onGameOver(){
     if (G && G.over && !G.trackedEnd){
       G.trackedEnd = true;
-      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog });
+      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic' });
     }
     const row = buildResult();
     if (!row) return;
