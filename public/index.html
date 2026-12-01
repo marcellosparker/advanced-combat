@@ -2573,7 +2573,7 @@ function openBuild(x,y){
 let coPickSide = 'red';
 function coCard(id){
   const c = COS[id];
-  return `<span style="display:flex;gap:10px;align-items:center">${avatarBox(id, coPickSide, 'idle', 48)}<span style="display:flex;flex-direction:column;gap:2px"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span></span><small><b>⚡ ${c.cop.n}</b>: ${c.cop.d}</small><small><b>⚡⚡ ${c.scop.n}</b>: ${c.scop.d}</small>`;
+  return `<span style="display:flex;gap:10px;align-items:center">${avatarBox(id, coPickSide, 'idle', 48)}<span style="display:flex;flex-direction:column;gap:2px"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span></span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
 }
 function coInfo(s){
   let h = '';
