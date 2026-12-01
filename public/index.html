@@ -930,8 +930,11 @@ function resize(){
   if (vv && vv.scale > 1.02 && T) return;
   const de = document.documentElement;
   const vw = de.clientWidth || window.innerWidth, vh = de.clientHeight || window.innerHeight;
-  const avail = Math.min(vw - 18, 704);
-  const availH = vh - 270;
+  const avail = Math.min(vw - 26, 704);   // app padding + board frame
+  // height: measure what sits around the board (header, commander bar, action panel) instead of guessing
+  const hdr = document.querySelector('header'), cob = $('coBar'), pnl = $('panel');
+  const around = (hdr ? hdr.offsetHeight : 60) + (cob ? cob.offsetHeight : 64) + Math.max(pnl ? pnl.offsetHeight : 0, 118) + 8*3 + 16 + 14;
+  const availH = vh - around;
   const oldT0 = T0;
   T0 = Math.max(20, Math.floor(Math.min(avail / W, availH / H)));
   if (oldT0 && oldT0 !== T0){ panX *= T0/oldT0; panY *= T0/oldT0; }
