@@ -4,7 +4,7 @@
 // Talks to Supabase. Everything here is optional: if config is missing or
 // the network fails, the game keeps working offline.
 // ============================================================
-const CLIENT_VERSION = '0.9.0';
+const CLIENT_VERSION = '0.10.0';
 const Online = (() => {
   const cfg = window.AC_CONFIG || {};
   const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
@@ -34,8 +34,16 @@ const Online = (() => {
     if (!out.ref && !out.referrer) out.ref = 'direct';
     return out;
   }
-  function track(kind, data){
+  function track(kind, data, beacon){
     if (!configured || IS_BOT) return;
+    if (beacon){   // page is being hidden or closed: a keepalive request survives the unload
+      try {
+        fetch(cfg.supabaseUrl + '/rest/v1/events', { method:'POST', keepalive:true,
+          headers:{ apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + (session ? session.access_token : cfg.supabaseAnonKey), 'Content-Type':'application/json', Prefer:'return=minimal' },
+          body: JSON.stringify({ kind, data: data || {}, device_id: deviceId(), session_id: SESSION_ID, user_id: signedIn() ? session.user.id : null, client_version: CLIENT_VERSION }) }).catch(() => {});
+      } catch(e){}
+      return;
+    }
     try {
       sb.from('events').insert({ kind, data: data || {}, device_id: deviceId(), session_id: SESSION_ID,
         user_id: signedIn() ? session.user.id : null, client_version: CLIENT_VERSION }).then(() => {}, () => {});
@@ -111,7 +119,7 @@ const Online = (() => {
   async function onGameOver(){
     if (G && G.over && !G.trackedEnd){
       G.trackedEnd = true;
-      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic' });
+      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic', gid: G.gid || null, diff: G.diff || null });
     }
     const row = buildResult();
     if (!row) return;
