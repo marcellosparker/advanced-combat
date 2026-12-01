@@ -1467,17 +1467,14 @@ const FIG_BOX = { rifle:[-.25,-.36,.38,.2], rocket:[-.22,-.46,.66,.22], scout:[-
   howitzer:[-.35,-.5,.37,.21], flak:[-.27,-.33,.3,.2], gunship:[-.38,-.33,.37,.21], heavy:[-.36,-.34,.44,.22] };
 const FXC = [0,1,2].map(() => { const cv = document.createElement('canvas'); return { cv, x: cv.getContext('2d') }; });
 const FIG_CACHE = new Map();
+const FIG_OUTLINE = { on: true, heavy: false };   // map tokens get the light/shade finish; heavy outer outline is off
 const FIG_FILTER = (() => { try { const x = document.createElement('canvas').getContext('2d'); x.filter = 'drop-shadow(1px 0 0 #000)'; return x.filter !== 'none' && x.filter !== ''; } catch(e){ return false; } })();
 function figureFX(c, type, s, side, o){
   o = o || {};
   const m = c.getTransform(), sc = Math.hypot(m.a, m.b) || 1, flip = m.a < 0;
   const px = s * sc;                                   // figure size in device pixels
   if (px < 14) return figure(c, type, s, side, o);    // too small to benefit
-  if (!o.map){                                         // live battle frames: cheap two-pass outline (no offscreen work)
-    const ow2 = Math.max(1.4, px * .014) / sc;
-    c.save(); figure(c, type, s, side, Object.assign({}, o, { sil: ow2, flash: 0 })); c.restore();
-    return figure(c, type, s, side, o);
-  }
+  if (!o.map || !FIG_OUTLINE.on) return figure(c, type, s, side, o);   // battle frames draw directly
   const key = o.map ? type + '|' + side + '|' + Math.round(px) + '|' + flip + '|' + (o.flash ? 1 : 0) : null;
   const [x0, y0, x1, y1] = FIG_BOX[type] || [-.4,-.6,.6,.25];
   const ow = Math.max(1.6, px * .016), pad = Math.ceil(ow) + 2;
@@ -1504,7 +1501,8 @@ function figureFX(c, type, s, side, o){
   A.x.globalCompositeOperation = 'source-over';
   // 4. bold outline: stamp the silhouette around a ring, tint it ink, then put the figure on top
   const r = +ow.toFixed(2);
-  if (FIG_FILTER){                                     // one GPU pass: four hard drop-shadows make a solid outline
+  if (!FIG_OUTLINE.heavy){ B.x.drawImage(A.cv, 0, 0); }
+  else if (FIG_FILTER){                                     // one GPU pass: four hard drop-shadows make a solid outline
     B.x.filter = `drop-shadow(${r}px 0 0 ${FIG.ink}) drop-shadow(-${r}px 0 0 ${FIG.ink}) drop-shadow(0 ${r}px 0 ${FIG.ink}) drop-shadow(0 -${r}px 0 ${FIG.ink})`;
     B.x.drawImage(A.cv, 0, 0); B.x.filter = 'none';
   } else {
