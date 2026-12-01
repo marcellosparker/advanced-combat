@@ -2334,13 +2334,12 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. Animations change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>
-  <p class="optnote"><a href="/guide" style="color:#7a4a16;font-weight:700">Game guide: units, commanders &amp; tips</a></p>`, false, 'scroll');
+  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>`, false, 'scroll');
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim');
   $('mAI').onclick = () => pickCOs('ai');
   $('mHot').onclick = () => pickCOs('hot');
-  $('mHelp').onclick = help;
+  $('mHelp').onclick = () => { if (G && !G.over) save(); location.href = '/guide'; };   // the guide page replaces the old rules dialog; the game resumes from its save
   $('mAcct').onclick = () => Online.openAccount();
   $('mBoard').onclick = () => Online.openLeaderboard();
   $('mHist').onclick = () => Online.openHistory();
@@ -2364,23 +2363,6 @@ function pickCOs(mode){
     if (mode === 'hot') ask('blue', start);
     else { const pool = Object.keys(COS).filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
   });
-}
-function help(){
-  modal(`<h2>How to play</h2><ul>
-  <li><b>Win</b> by capturing the enemy HQ or destroying all their units.</li>
-  <li><b>Income:</b> every city, factory and HQ you own pays 1,000 G at the start of your turn.</li>
-  <li><b>Capture:</b> Footmen and Pikemen capture. A property has 20 points; each capture removes the unit’s HP. Leave or die and it resets.</li>
-  <li><b>Each unit</b> moves once, then Fires, Captures or Waits. New units act next turn.</li>
-  <li><b>Damage</b> scales with the attacker’s HP. Surviving direct-range defenders counterattack at their reduced HP — strike first.</li>
-  <li><b>Cover</b> (the green shields) — each shield cuts damage taken by 10% at full health, less when hurt. Roads and rivers give none; plains 1, forests 2, cities and factories 3, mountains and HQs 4. Griffins get no cover.</li>
-  <li><b>Catapults</b> hit at range 2–3, can’t move and fire in one turn, and never counter.</li>
-  <li><b>Join:</b> move a unit onto a damaged unit of the same type to merge their HP (max 10). Extra HP is refunded as funds.</li>
-  <li><b>Repair:</b> ground units on your own property heal 2 HP per turn (costs 10% of unit price per HP).</li>
-  <li><b>Commanders</b> give a passive bonus and two powers. The meter (stars under each name) fills as you deal and take damage. Tap a commander bar for details.</li>
-  <li><b>Fog of war</b> (optional): you only see what your units and properties can see. Forests hide ground units unless you’re adjacent. Mountains give foot units +3 vision. Moving into a hidden enemy stops you — trap!</li>
-  <li><b>Tip:</b> tap an enemy to see where it can strike next turn.</li>
-  </ul><div class="row"><button class="pri" id="mBack">Back</button></div>`, false, 'scroll left');
-  $('mBack').onclick = openMenu;
 }
 function passScreen(){
   const s = G.turn;

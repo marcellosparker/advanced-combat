@@ -22,8 +22,8 @@
 :root{--ink:#2a180a;--gold:#f2b93b;--parch:#f6e7c1;--parch2:#ecd7a6;--brown:#7a4a16}
 *{box-sizing:border-box}
 body{margin:0;background:#24160c radial-gradient(ellipse at 50% -10%,#5a3a1c 0,transparent 60%) no-repeat;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{text-align:center;padding:18px 12px 6px}
-header img{width:min(380px,80%);height:auto}
+header{position:relative;text-align:center;padding:18px 12px 6px}
+header img{width:min(380px,80%);height:auto;margin-top:18px}
 .cta{display:inline-block;margin:6px 0 4px;padding:12px 26px;border-radius:12px;background:linear-gradient(#f7cb5a,#d99a10);color:var(--ink);font:400 22px/1 "Lilita One",system-ui;text-decoration:none;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink)}
 main{max-width:820px;margin:14px auto 40px;padding:26px clamp(16px,4vw,40px);background:linear-gradient(var(--parch),var(--parch2));border:4px solid var(--ink);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 h1,h2{font-family:Cinzel,Georgia,serif;font-weight:900;color:var(--brown);line-height:1.2}
@@ -45,7 +45,7 @@ footer{text-align:center;color:#e9cf96;font-size:14px;padding:0 12px 30px} foote
 </style>
 </head>
 <body>
-<header><a href="/"><img src="/logo.webp" alt="Battlemax" width="900" height="335"></a><br><a class="cta" href="/">Play free now</a></header>
+<header><a href="/" style="position:absolute;left:14px;top:14px;color:#ffe7a8;font:600 15px system-ui;text-decoration:none">← Back to game</a><a href="/"><img src="/logo.webp" alt="Battlemax" width="900" height="335"></a><br><a class="cta" href="/">Play free now</a></header>
 <main>
 <h1>Battlemax Game Guide</h1>
 <p class="lead">Battlemax is a free turn-based tactics game you play right in your browser — on a phone or a computer, no download. Capture cities for income, build an army and take the enemy HQ, or wipe out every enemy unit. Play against the computer or pass one phone between two players.</p>
@@ -59,7 +59,9 @@ footer{text-align:center;color:#e9cf96;font-size:14px;padding:0 12px 30px} foote
 <li><b>Damage</b> scales with the attacker’s health. A defender that survives a close-range attack hits back at its reduced health, so striking first matters.</li>
 <li><b>Cover:</b> terrain protects ground units. Each shield of cover cuts damage taken by 10% at full health — plains give 1, forests 2, cities and factories 3, mountains and HQs 4. Roads and rivers give none, and flying Griffins never get cover.</li>
 <li><b>Join and repair:</b> move a unit onto a damaged unit of the same type to merge them. Ground units on your own properties heal 2 HP per turn.</li>
-<li><b>Fog of war</b> (optional): you only see what your units and properties can see. Forests hide ground units unless you are next to them.</li>
+<li><b>Commanders</b> give a passive bonus and two powers. The meter under each name fills as you deal and take damage; tap a commander bar during a game for details.</li>
+<li><b>Fog of war</b> (optional): you only see what your units and properties can see. Forests hide ground units unless you are next to them, and mountains give foot units +3 vision. Moving into a hidden enemy stops you in your tracks — a trap!</li>
+<li><b>Tip:</b> tap an enemy unit to see everywhere it can strike next turn.</li>
 </ul>
 
 <h2>Units</h2>
