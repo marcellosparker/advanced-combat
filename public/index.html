@@ -36,6 +36,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Lilita+One&display=swap" rel="stylesheet">
 <script src="/api/config"></script>
+<script src="/audio.js"></script>
 <script defer src="/_vercel/insights/script.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
 <style>
@@ -313,8 +314,8 @@ header .brand span{display:inline !important}
 .card.scroll .mtitle .wm{padding-top:4px}
 .card.scroll .optcap{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-family:var(--crest);font-weight:700;font-size:12px;letter-spacing:.2em;color:#7a4a16;text-transform:uppercase}
 .card.scroll .optcap::before,.card.scroll .optcap::after{content:"";flex:1;height:1.5px;background:linear-gradient(90deg,transparent,#a8743c,transparent)}
-.card.scroll .opts{display:flex;gap:6px}
-.card.scroll button.opt{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 8px;white-space:nowrap;font-size:13.5px;
+.card.scroll .opts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.card.scroll button.opt{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:8px 8px;white-space:nowrap;font-size:13.5px;
   background:#f8ecc9;color:#5a3a1c;border:2px solid #a8743c !important;box-shadow:0 2px 0 #a8743c;border-radius:20px}
 .card.scroll button.opt .box{width:15px;height:15px;flex:none;border-radius:4px;border:2px solid #7a4a16;background:#fffaf0;position:relative}
 .card.scroll button.opt[aria-checked="true"]{background:#fff6dc;color:#3a2208;border-color:#2a180a !important;box-shadow:0 2px 0 #2a180a}
@@ -488,9 +489,12 @@ const ROWS = TOP.concat(TOP.slice().reverse().map(r => r.split('').reverse().joi
 
 // ---------- STATE ----------
 let G = null, ui = {mode:'idle'}, busy = false;
-let settings = {luck:true, fog:false, anim:true};
+if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){}, setSound(){}, setMusic(){}, duck(){}, stopMusic(){} };
+const SND = window.Sound;
+let settings = {luck:true, fog:false, anim:true, sound:true, music:true};
 try { Object.assign(settings, JSON.parse(localStorage.getItem('advcombat.settings') || '{}')); } catch(e){}
 const saveSettings = () => { try { localStorage.setItem('advcombat.settings', JSON.stringify(settings)); } catch(e){} };
+SND.setSound(settings.sound); SND.setMusic(settings.music);
 let rngState = 1;
 function rng(){ rngState |= 0; rngState = rngState + 0x6D2B79F5 | 0; let t = Math.imul(rngState ^ rngState >>> 15, 1 | rngState); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
 const other = s => s === 'red' ? 'blue' : 'red';
@@ -524,6 +528,7 @@ function stat(s){
   return G.stats[s];
 }
 function newGame(mode, luck, fog, co){
+  if (settings.music) SND.setMusic(true);
   G = {mode, luck, fog, co, day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
        tiles:[], units:[], nextId:1, over:null, seed:(Date.now() % 2147483647)};
   rngState = G.seed;
@@ -695,9 +700,9 @@ function doCapture(u){
     t.owner = u.side; t.cap = 20; t.capBy = null;
     stat(u.side).captures++;
     if (TER[t.t].hq) G.winBy = 'hq';
-    floatText(u.x,u.y,'Captured!','#fff');
+    floatText(u.x,u.y,'Captured!','#fff'); SND.play('captured');
     if (TER[t.t].hq) { G.over = u.side; }
-  } else floatText(u.x,u.y, (20 - Math.max(0,t.cap)) + '/20', '#fff');
+  } else { floatText(u.x,u.y, (20 - Math.max(0,t.cap)) + '/20', '#fff'); SND.play('capTick'); }
 }
 function checkWin(){
   if (G.over) return;
@@ -713,6 +718,7 @@ async function activate(s, k){
   G.uses[s]++;
   G.power[s] = k;
   const wasBusy = busy; busy = true; updatePanel();
+  SND.play('power');
   if (settings.anim) await playPower(s, k);
   busy = wasBusy;
   const id = G.co[s];
@@ -740,6 +746,7 @@ function startTurn(first){
   }
   ui = {mode:'idle'};
   save(); refresh();
+  SND.play('horn', 0, isAI(s));
   if (isAI(s)) { toast(`Day ${G.day} · ${SIDES[s].n} (AI)`); runAI(); }
   else if (G.mode === 'hot' && !first) passScreen();
   else toast(`Day ${G.day} · ${SIDES[s].n}`);
@@ -872,10 +879,11 @@ function pulseTick(){
 }
 setTimeout(pulseTick, 500);
 function floatText(x,y,txt,col){ anims.push({k:'txt',x,y,txt,col,t0:performance.now()}); kick(); }
-function boom(x,y){ if (G && isAI(G.turn)) ensureVisible(x, y); anims.push({k:'boom',x,y,t0:performance.now()}); kick(); }
+function boom(x,y){ SND.play('destroy'); if (G && isAI(G.turn)) ensureVisible(x, y); anims.push({k:'boom',x,y,t0:performance.now()}); kick(); }
 function animateMove(u, path){
   if (path.length < 2) return Promise.resolve();
   if (path && path.length && isAI(u.side)){ const q = path[path.length-1]; ensureVisible(q[0], q[1]); }
+  if (canSee(VIEW, u)) SND.steps(u.type, path.length - 1, 75);
   return new Promise(res => { moving = {u, path, t0:performance.now(), res}; kick(); });
 }
 
@@ -1402,7 +1410,7 @@ function onTap(x, y){
   if (ui.mode === 'idle'){
     ui.danger = null; ui.info = null;
     if (u && u.side === G.turn && !u.acted){
-      ui = {mode:'move', sel:u, reach:reach(u, VIEW), cursor:[x,y]};
+      ui = {mode:'move', sel:u, reach:reach(u, VIEW), cursor:[x,y]}; SND.play('select');
     } else if (u && u.side !== G.turn){
       ui.danger = threatSet(u);
       ui.info = unitInfo(u) + '<br><span style="color:#ff8a78">Red = where it can strike next turn.</span><br>' + tileInfo(x,y,u);
@@ -2176,7 +2184,12 @@ function playBattle(rec){
     bctx.setTransform(d,0,0,d,0,0);
     const P = battleTimeline(rec), t0 = performance.now();
     let done = false;
-    const finish = () => { if (done) return; done = true; bwrap.classList.add('hide'); battleSkip = null; res(); };
+    const sfx = [];
+    const at = (ms, fn) => sfx.push(setTimeout(fn, ms));
+    at(P.fire1[0], () => SND.attack(rec.aType)); at(P.hit1[0], () => SND.impact(rec.aType, 0, rec.dHp1 <= 0));
+    if (P.fire2){ at(P.fire2[0], () => SND.attack(rec.dType)); at(P.hit2[0], () => SND.impact(rec.dType, 0, rec.aHp1 <= 0)); }
+    SND.duck(.45);
+    const finish = () => { if (done) return; done = true; sfx.forEach(clearTimeout); SND.duck(1); bwrap.classList.add('hide'); battleSkip = null; res(); };
     battleSkip = finish;
     bwrap.classList.remove('hide');
     const frame = () => {
@@ -2200,10 +2213,12 @@ async function showBattle(rec){
   if (!rec) return;
   const V = viewVis();
   if (settings.anim && (canSee(V, rec.aRef) || canSee(V, rec.dRef))) await playBattle(rec);
+  else if (canSee(V, rec.aRef) || canSee(V, rec.dRef)) SND.impact(rec.aType);
   for (const f of rec.fx) f();
 }
 
 bwrap.addEventListener('click', e => { if (battleSkip) battleSkip(); });
+document.addEventListener('click', e => { if (e.target.closest('button, .opt, [data-co]')) SND.play('click'); }, true);
 document.getElementById('bOff').addEventListener('click', e => { e.stopPropagation(); settings.anim = false; saveSettings(); if (battleSkip) battleSkip(); toast('Animations off — turn back on in the menu'); });
 
 // ---------- COMMANDER PORTRAITS ----------
@@ -2352,6 +2367,7 @@ function statsHTML(w, l){
 function showVictory(){
   const w = G.over, l = other(w), el = $('vic');
   const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`;
+  SND.stopMusic(true); SND.play(G.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3);
   let conf = '';
   if (settings.anim) for (let i=0;i<46;i++){
     const col = ['#f2b93b', SIDES[w].c, '#ffffff', '#7fe08a', SIDES[w].d][i%5];
@@ -2391,7 +2407,7 @@ function openBuild(x,y){
   modal(h, false, 'scroll left');
   $('card').querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
     const t = b.dataset.t;
-    G.funds[s] -= costOf(s,t); stat(s).built++; stat(s).spent += costOf(s,t);
+    G.funds[s] -= costOf(s,t); stat(s).built++; stat(s).spent += costOf(s,t); SND.play('build');
     const u = addUnit(t, s, x, y); u.acted = true;
     closeModal(); ui = {mode:'idle'}; save(); refresh();
   });
@@ -2462,13 +2478,14 @@ function openMenu(){
   <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
   <div class="row"><button class="pri" id="mAI" aria-label="New game vs AI">New game<br>vs AI</button><button id="mHot" aria-label="Two players, one phone">Two players<br>one phone</button></div>
   <div class="optcap"><span>Options</span></div>
-  <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}</div>
-  <p class="optnote">Luck and fog apply to your next new game. Animations change right away.</p>
+  <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}${optBtn('mSnd', 'Sound', settings.sound)}${optBtn('mMus', 'Music', settings.music)}</div>
+  <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
   <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
-  toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim');
+  toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music');
+  $('mSnd').addEventListener('click', () => SND.setSound(settings.sound)); $('mMus').addEventListener('click', () => SND.setMusic(settings.music));
   $('mAI').onclick = () => pickCOs('ai');
   $('mHot').onclick = () => pickCOs('hot');
   $('mHelp').onclick = () => { if (G && !G.over) save(); location.href = '/guide'; };   // the guide page replaces the old rules dialog; the game resumes from its save
@@ -2660,7 +2677,7 @@ function aiBuild(side, foe){
       }
     }
     if (!choice) continue;
-    G.funds[side] -= costOf(side,choice); stat(side).built++; stat(side).spent += costOf(side,choice);
+    G.funds[side] -= costOf(side,choice); stat(side).built++; stat(side).spent += costOf(side,choice); SND.play('build');
     const nu = addUnit(choice, side, x, y); nu.acted = true;
     if (U[choice].cap) foot++;
   }
