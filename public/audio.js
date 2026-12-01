@@ -79,6 +79,9 @@
     coins(at){ for (let i = 0; i < 3; i++) tone(midi(86 + i*3), .07, { at: at + i*.05, type: 'square', vol: .04, lp: 4000 }); },
     horn(at, soft){ const v = soft ? .05 : .09; tone(midi(57), .55, { at, type: 'sawtooth', vol: v, lp: 1100, a: .06 }); tone(midi(64), .5, { at: at + .28, type: 'sawtooth', vol: v, lp: 1100, a: .05 }); tone(midi(69), .7, { at: at + .5, type: 'sawtooth', vol: v*1.1, lp: 1300, a: .05 }); },
     power(at){ [62, 66, 69, 74, 78, 81, 86].forEach((n, i) => tone(midi(n), .3, { at: at + i*.055, type: 'triangle', vol: .1 })); noise(.9, { at: at + .2, f: 6000, type: 'highpass', vol: .06, a: .2 }); },
+    powerHit(at, sup){ tone(65, .8, { at, vol: .55, to: 32 }); noise(.7, { at, f: 3000, to: 200, vol: .3 }); metal(at, .1, 900);
+      [74, 78, 81, 86].forEach((n, i) => tone(midi(n), .5, { at: at + .05 + i*.04, type: 'sawtooth', vol: sup ? .05 : .035, lp: 3000 }));
+      if (sup){ noise(.25, { at: at + .35, f: 5000, type: 'highpass', vol: .12 }); tone(55, .9, { at: at + .35, vol: .45, to: 30 }); } },
     heal(at){ [79, 83, 86].forEach((n, i) => tone(midi(n), .25, { at: at + i*.07, type: 'sine', vol: .08 })); },
     victory(at){ const m = [[67,.15],[67,.15],[67,.15],[72,.5],[71,.15],[72,.15],[76,.5],[79,.9]]; let t = at;
       for (const [n, d] of m){ tone(midi(n), d*.95, { at: t, type: 'square', vol: .07, lp: 2600 }); tone(midi(n-12), d*.95, { at: t, type: 'triangle', vol: .08 }); t += d; }
