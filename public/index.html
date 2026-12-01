@@ -1584,8 +1584,8 @@ function coach(){
   // sit over the half of the board away from where the player is working (their units start at the bottom)
   const fy = ui.sel ? ui.sel.y : ui.cursor ? ui.cursor[1] : H - 1;
   box.classList.toggle('low', fy < H / 2);
-  const ok = box.querySelector('.cok'); if (ok) ok.onclick = () => { markTip(id); tipShown = null; coach(); };
-  box.querySelector('.coff').onclick = () => { settings.tips = false; saveSettings(); tipShown = null; coach(); toast('Tips off. Turn them back on in Options.'); };
+  const ok = box.querySelector('.cok'); if (ok) ok.onclick = () => { markTip(id); tipShown = undefined; coach(); };
+  box.querySelector('.coff').onclick = () => { settings.tips = false; saveSettings(); tipShown = undefined; coach(); toast('Tips off. Turn them back on in Options.'); };
 }
 // Tips that finish when the player does the thing.
 const tipDone = id => { markTip(id); };
@@ -2732,7 +2732,7 @@ function openMenu(){
   <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music'); toggle('mTips', 'tips');
-  $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = null; });
+  $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = undefined; coach(); });
   $('mSnd').addEventListener('click', () => SND.setSound(settings.sound)); $('mMus').addEventListener('click', () => SND.setMusic(settings.music));
   $('mAI').onclick = () => pickMap('ai');
   $('mHot').onclick = () => pickMap('hot');
