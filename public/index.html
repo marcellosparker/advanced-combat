@@ -409,10 +409,13 @@ header .logoimg{margin:-6px 0 !important}
 #pwr.go.super{animation:pScreen .08s linear .95s 7}
 @keyframes pScreen{50%{transform:translate(3px,-2px)}}
 @media (prefers-reduced-motion:reduce){#pwr.go *{animation-duration:.01s !important;animation-iteration-count:1 !important}}
-.mapgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}
-.card.scroll .mapbtn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;margin:0}
-.card.scroll .mapbtn img{width:100%;max-width:120px;aspect-ratio:3/4;height:auto;border-radius:6px;border:2px solid #2a180a;object-fit:cover;background:#2f8fa8}
-.card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:17px;color:#2a180a;text-align:center;line-height:1.1}
+.mapgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:4px 0 14px}
+.card.scroll button.mapbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;margin:0;background:none !important;border:0 !important;box-shadow:none !important;border-radius:0;min-height:0;cursor:pointer}
+.card.scroll button.mapbtn:hover,.card.scroll button.mapbtn:active{background:none !important;transform:none;box-shadow:none !important}
+.card.scroll .mapbtn img{width:100%;aspect-ratio:3/4;height:auto;border-radius:8px;border:3px solid #2a180a;box-shadow:0 4px 0 rgba(42,24,10,.35);object-fit:cover;background:#2f8fa8;transition:transform .12s}
+.card.scroll .mapbtn:hover img,.card.scroll .mapbtn:focus-visible img{transform:translateY(-2px);border-color:#8b1a1a}
+.card.scroll .mapbtn:active img{transform:translateY(1px)}
+.card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:18px;color:#2a180a;text-align:center;line-height:1.1}
 </style>
 </head>
 <body>
