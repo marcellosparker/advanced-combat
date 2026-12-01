@@ -366,6 +366,8 @@ header .logoimg{margin:-6px 0 !important}
 .co[data-s="blue"]{border-top-right-radius:23px !important;border-bottom-right-radius:23px !important}
 .co.turn .av{box-shadow:0 0 0 2px #f2b93b,0 0 10px 2px #f2b93baa,0 3px 0 2px #2a180a}
 @media (max-width:480px){.co .av{width:50px !important;height:50px !important;margin:-11px 0 -11px -13px}.co[data-s="blue"] .av{margin:-11px -13px -11px 0}}
+.tiplink{display:block;width:max-content;margin:10px auto 0;padding:6px 14px;border-radius:999px;font:700 13px system-ui;color:#8a2a1a;background:#fff3d6;border:1.5px solid #c8902e;text-decoration:none}
+.tiplink:hover{background:#ffe7b0}
 </style>
 </head>
 <body>
@@ -2239,7 +2241,7 @@ function showVictory(){
       </div>
       ${statsHTML(w, l)}
       <div class="vsave" id="vSave"></div>
-      <div class="row"><button class="pri" id="vNew">New game</button><button id="vMap">View map</button></div>
+      <div class="row"><button class="pri" id="vNew">New game</button><button id="vMap">View map</button></div>${tipLink('tiplink vic')}
     </div>`;
   $('vNew').onclick = () => { el.className = 'fx hide'; openMenu(); };
   $('vMap').onclick = () => { el.className = 'fx hide'; };
@@ -2325,6 +2327,9 @@ function confirmPower(s, k){
 const LOGO = `<div class="logo"><svg width="52" height="57" viewBox="0 0 64 70" aria-hidden="true"><path d="M14 10 50 54M50 10 14 54" stroke="#3a2412" stroke-width="9" stroke-linecap="round"/><path d="M14 10 50 54M50 10 14 54" stroke="#d9dde3" stroke-width="4.5" stroke-linecap="round"/><path d="M10 14h44v22c0 16-10 26-22 31C20 62 10 52 10 36Z" fill="#d8402e" stroke="#3a2412" stroke-width="4" stroke-linejoin="round"/><path d="M15 18h34v17c0 12-7 20-17 24-10-4-17-12-17-24Z" fill="none" stroke="#f2b93b" stroke-width="2.5"/><path d="M22 30l5 4 5-9 5 9 5-4-2 12H24Z" fill="#f2b93b" stroke="#3a2412" stroke-width="2" stroke-linejoin="round"/></svg><div><div class="wm">BATTLE<b>MAX</b></div><small>A TACTICS SAGA</small></div></div>`;
 const shieldSVG = (fill, w) => `<svg width="${w}" height="${Math.round(w*1.12)}" viewBox="0 0 64 72" aria-hidden="true"><path d="M8 8h48v26c0 18-11 29-24 34C19 63 8 52 8 34Z" fill="${fill}" stroke="#2a180a" stroke-width="4" stroke-linejoin="round"/><path d="M14 14h36v19c0 13-8 22-18 26-10-4-18-13-18-26Z" fill="none" stroke="#f2b93b" stroke-width="2.5"/><path d="M21 29l5 4 6-10 6 10 5-4-2 13H23Z" fill="#f2b93b" stroke="#2a180a" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const optBtn = (id, label, on) => `<button class="opt" id="${id}" role="switch" aria-checked="${on}"><span class="box" aria-hidden="true"></span>${label}</button>`;
+// Tip jar: set to the Ko-fi / Stripe / Buy Me a Coffee page; the button stays hidden while it's empty.
+const TIP_URL = 'https://buy.stripe.com/fZufZjfKjf4M8rb3WL2VG00';
+const tipLink = (cls) => TIP_URL ? `<a class="${cls || 'tiplink'}" href="${TIP_URL}" target="_blank" rel="noopener" onclick="typeof Online!=='undefined'&&Online.track('tip_click',{where:'${cls || 'menu'}'})">♥ Support Battlemax</a>` : '';
 function openMenu(){
   modal(`<div class="mtitle"><img class="mlogo" src="/logo.webp" alt="Battlemax" width="900" height="335"></div><small class="msub">A TACTICS SAGA</small>
   <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
@@ -2334,7 +2339,7 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. Animations change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>`, false, 'scroll');
+  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim');
   $('mAI').onclick = () => pickCOs('ai');
@@ -2380,6 +2385,7 @@ function gameOver(){
 let toastTimer = 0;
 function toast(msg, big){ const t = $('toast'); t.textContent = msg; t.classList.toggle('big', !!big); t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), big ? 1800 : 1300); }
 $('menuBtn').onclick = openMenu;
+if (/[?&]tip=thanks\b/.test(location.search)){ setTimeout(() => toast('♥ Thank you for supporting Battlemax!', true), 900); try { history.replaceState(null, '', location.pathname); } catch(e){} }
 
 // ---------- SAVE ----------
 function save(){ try { G.rng = rngState; localStorage.setItem('advcombat.save2', JSON.stringify(G)); } catch(e){} }
