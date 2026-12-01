@@ -459,11 +459,11 @@ header .logoimg{margin:-6px 0 !important}
 .coi-meter i b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#e0a22c,#f2c44b)}
 .coi-meter i u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#2a180a}
 .card.scroll.left p.coi-note{font-size:12.5px;color:#7a5a36;margin:12px 0 14px}
-#panel{position:relative}
-#coach{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 10px 9px 12px;border-radius:10px;border:2px solid #2a180a;color:#3a2208;
-  background:linear-gradient(180deg,#fcf0cf,#f0d9a4);box-shadow:0 0 0 1px #c8902e inset,0 3px 0 #2a180a;animation:coachIn .25s ease-out}
+#coach{position:absolute;left:8px;right:8px;top:8px;z-index:6;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 8px 8px 12px;border-radius:10px;border:2px solid #2a180a;color:#3a2208;max-width:520px;margin:0 auto;
+  background:linear-gradient(180deg,#fcf0cf,#f0d9a4);box-shadow:0 0 0 1px #c8902e inset,0 3px 0 #2a180a,0 8px 18px rgba(0,0,0,.45);animation:coachIn .25s ease-out}
+#coach.low{top:auto;bottom:8px}
 #coach.hide{display:none}
-#coach .ctext{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.35;min-width:0}
+#coach .ctext{display:flex;flex-direction:column;gap:1px;font-size:13.5px;line-height:1.32;min-width:0}
 #coach .ctitle{font-family:var(--crest);font-weight:900;font-size:15px;color:#7a1f12}
 #coach .cbtns{display:flex;flex-direction:column;gap:6px;flex:none}
 #coach button{min-height:0;padding:6px 10px;font-size:13px}
@@ -480,9 +480,8 @@ header .logoimg{margin:-6px 0 !important}
     <button class="icon" id="menuBtn" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   </header>
   <div id="coBar"></div>
-  <div id="board"><canvas id="cv"></canvas><div id="zoomUI"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">&minus;</button><button id="zFit" class="zfit" aria-label="Reset zoom">1&times;</button></div></div>
+  <div id="board"><canvas id="cv"></canvas><div id="coach" class="hide" role="status" aria-live="polite"></div><div id="zoomUI"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">&minus;</button><button id="zFit" class="zfit" aria-label="Reset zoom">1&times;</button></div></div>
   <div id="panel">
-    <div id="coach" class="hide" role="status" aria-live="polite"></div>
     <div id="info"></div>
     <div id="btns"></div>
   </div>
@@ -1541,7 +1540,7 @@ const TIPS_KEY = 'advcombat.tipsSeen';
 let tipsSeen = {}; try { tipsSeen = JSON.parse(localStorage.getItem(TIPS_KEY) || '{}'); } catch(e){}
 const markTip = id => { if (tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(tipsSeen)); } catch(e){} };
 const TIPS = {
-  goal:    {t:'Your goal', d:'You lead <b>Crimson</b>, at the bottom. Win by capturing the enemy <b>HQ</b> (the castle at the top) or by defeating every enemy unit.', ok:1},
+  goal:    {t:'Your goal', d:'You lead <b>Crimson</b>, at the bottom. Win by capturing the enemy <b>HQ</b> (their castle, on the far side) or by defeating every enemy unit.', ok:1},
   select:  {t:'Move a unit', d:'Tap one of your <b>Footmen</b> to select it.'},
   move:    {t:'Pick a destination', d:'The bright tiles show where it can go. Head for a <b>city</b> (the cottages) and tap it.'},
   capture: {t:'Capture it', d:'Tap <b>Capture</b>. A full-health Footman does half a city per turn, so most cities take <b>2 turns</b>. Every city you own pays <b>+1,000 G</b> each day.'},
@@ -1575,12 +1574,16 @@ let tipShown = null;
 function coach(){
   const box = $('coach'); if (!box) return;
   const id = tipFor();
+  if (id === tipShown && id){ const fy = ui.sel ? ui.sel.y : ui.cursor ? ui.cursor[1] : H - 1; box.classList.toggle('low', fy < H / 2); return; }
   if (id === tipShown) return;
   tipShown = id;
   if (!id){ box.classList.add('hide'); box.innerHTML = ''; return; }
   const T = TIPS[id];
   box.innerHTML = `<div class="ctext"><b class="ctitle">${T.t}</b><span>${T.d}</span></div><div class="cbtns">${T.ok ? '<button class="cok">Got it</button>' : ''}<button class="coff">Hide tips</button></div>`;
   box.classList.remove('hide');
+  // sit over the half of the board away from where the player is working (their units start at the bottom)
+  const fy = ui.sel ? ui.sel.y : ui.cursor ? ui.cursor[1] : H - 1;
+  box.classList.toggle('low', fy < H / 2);
   const ok = box.querySelector('.cok'); if (ok) ok.onclick = () => { markTip(id); tipShown = null; coach(); };
   box.querySelector('.coff').onclick = () => { settings.tips = false; saveSettings(); tipShown = null; coach(); toast('Tips off. Turn them back on in Options.'); };
 }
