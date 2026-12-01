@@ -409,6 +409,11 @@ header .logoimg{margin:-6px 0 !important}
 #pwr.go.super{animation:pScreen .08s linear .95s 7}
 @keyframes pScreen{50%{transform:translate(3px,-2px)}}
 @media (prefers-reduced-motion:reduce){#pwr.go *{animation-duration:.01s !important;animation-iteration-count:1 !important}}
+.card.scroll .mapbtn{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px}
+.card.scroll .mapbtn img{width:54px;height:72px;flex:none;border-radius:6px;border:2px solid #2a180a;image-rendering:pixelated;background:#2f8fa8}
+.card.scroll .mapbtn span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:19px;color:#2a180a}
+.card.scroll .mapbtn small{font-family:system-ui;font-size:13px;line-height:1.3;color:#6b4a2a;font-weight:500;white-space:normal}
 </style>
 </head>
 <body>
@@ -525,7 +530,45 @@ const TOP = [
   "..~~~b~~..m.",
   "c.f..==.f.c."
 ];
-const ROWS = TOP.concat(TOP.slice().reverse().map(r => r.split('').reverse().join('')));
+// Maps are 12×16. Each is written as its top (blue) half; the bottom (red) half is generated so both sides are fair:
+// 'rot' turns the top half 180°, 'mirror' flips it top-to-bottom (needed when a single centre lane must line up).
+const half = (top, how) => top.concat(top.slice().reverse().map(r => how === 'rot' ? r.split('').reverse().join('') : r));
+const MAPS = {
+  classic: { name:'Twin Rivers', blurb:'The original: two rivers, three bridges, a central road.', how:'rot', top: TOP,
+             start:{ blue:[[4,2],[6,2]] } },
+  isles:   { name:'Twin Isles', blurb:'Two islands split by open sea. One bridge — only griffins can cross anywhere else.', how:'mirror',
+             top:["ww.c..m.c.ww",
+                  "wc.F=H=F.c.w",
+                  "w.f..=..f.mw",
+                  "wm.c.=..c..w",
+                  "w..f.=.f..cw",
+                  "ww.c.=m..www",
+                  "wwwwwbwwwwww",
+                  "wwwwwbwwwwww"],
+             start:{ blue:[[4,2],[6,2]] } },
+  highland:{ name:'Highland Pass', blurb:'A mountain ridge splits the field. Two narrow passes for carts and horses; foot soldiers can climb.', how:'rot',
+             top:["m.c..f..c.mm",
+                  ".c.F=H=F..c.",
+                  "f..f.=..f..m",
+                  "..c..=.c..f.",
+                  "m.f.====..c.",
+                  ".c..=.f=.c.m",
+                  "mmmm=mm=mmmm",
+                  "fmm.=..=.mmf"],
+             start:{ blue:[[4,2],[6,2]] } },
+  delta:   { name:'River Delta', blurb:'Rich farmland cut by three rivers. Lots of cities — a race for income.', how:'rot',
+             top:["w.c..f..c..w",
+                  ".c.F=H=F.c..",
+                  "..f..=..f.c.",
+                  "~~b~~b~~b~~~",
+                  "c.=.f=c..=.c",
+                  ".f=..=..f=..",
+                  "..==c=f.c=f.",
+                  "~~~~~bb~~~~~"],
+             start:{ blue:[[4,2],[6,2]] } }
+};
+for (const k in MAPS) MAPS[k].rows = half(MAPS[k].top, MAPS[k].how);
+let ROWS = MAPS.classic.rows;
 
 // ---------- STATE ----------
 let G = null, ui = {mode:'idle'}, busy = false;
@@ -567,9 +610,11 @@ function stat(s){
   if (!G.stats[s]) G.stats[s] = {built:0, spent:0, destroyed:0, lost:0, dmg:0, captures:0, earned:0, repairs:0};
   return G.stats[s];
 }
-function newGame(mode, luck, fog, co){
+function newGame(mode, luck, fog, co, mapId){
   if (settings.music) SND.setMusic(true);
-  G = {mode, luck, fog, co, day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+  mapId = MAPS[mapId] ? mapId : 'classic';
+  ROWS = MAPS[mapId].rows;
+  G = {mode, luck, fog, co, map:mapId, day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
        tiles:[], units:[], nextId:1, over:null, seed:(Date.now() % 2147483647)};
   rngState = G.seed;
   for (let y=0; y<H; y++){
@@ -582,8 +627,11 @@ function newGame(mode, luck, fog, co){
     }
     G.tiles.push(row);
   }
-  addUnit('rifle','blue',4,2); addUnit('rifle','blue',6,2);
-  addUnit('rifle','red',7,13); addUnit('rifle','red',5,13);
+  const M = MAPS[mapId];
+  for (const [x,y] of M.start.blue){
+    addUnit('rifle','blue',x,y);
+    if (M.how === 'rot') addUnit('rifle','red',W-1-x,H-1-y); else addUnit('rifle','red',x,H-1-y);
+  }
   ui = {mode:'idle'};
   startTurn(true);
 }
@@ -2552,8 +2600,8 @@ function openMenu(){
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music');
   $('mSnd').addEventListener('click', () => SND.setSound(settings.sound)); $('mMus').addEventListener('click', () => SND.setMusic(settings.music));
-  $('mAI').onclick = () => pickCOs('ai');
-  $('mHot').onclick = () => pickCOs('hot');
+  $('mAI').onclick = () => pickMap('ai');
+  $('mHot').onclick = () => pickMap('hot');
   $('mHelp').onclick = () => { if (G && !G.over) save(); location.href = '/guide'; };   // the guide page replaces the old rules dialog; the game resumes from its save
   $('mAcct').onclick = () => Online.openAccount();
   $('mBoard').onclick = () => Online.openLeaderboard();
@@ -2561,7 +2609,27 @@ function openMenu(){
   $('mFb').onclick = () => Online.openFeedback();
   if ($('mClose')) $('mClose').onclick = closeModal;
 }
-function pickCOs(mode){
+// Map picker: a small painted-colour minimap of each map with its name and a one-line description.
+function mapThumb(id){
+  const rows = MAPS[id].rows, k = 6, c = document.createElement('canvas'); c.width = W*k; c.height = H*k;
+  const x = c.getContext('2d');
+  for (let yy=0; yy<H; yy++) for (let xx=0; xx<W; xx++){
+    const ch = rows[yy][xx]; x.fillStyle = TERCOL[ch] || '#7fb83e'; x.fillRect(xx*k, yy*k, k, k);
+    if (ch === 'H' || ch === 'F'){ x.fillStyle = yy < 8 ? SIDES.blue.c : SIDES.red.c; x.fillRect(xx*k+1, yy*k+1, k-2, k-2); }
+    else if (ch === 'c'){ x.fillStyle = '#f6e7c1'; x.fillRect(xx*k+1.5, yy*k+1.5, k-3, k-3); }
+    else if (ch === 'm'){ x.fillStyle = '#6f6a60'; x.beginPath(); x.moveTo(xx*k+1, yy*k+k-1); x.lineTo(xx*k+k/2, yy*k+1); x.lineTo(xx*k+k-1, yy*k+k-1); x.fill(); }
+  }
+  return c.toDataURL();
+}
+function pickMap(mode){
+  let h = `<h2>Choose a battlefield</h2><div class="grid one">`;
+  for (const id in MAPS) h += `<button data-map="${id}" class="mapbtn"><img src="${mapThumb(id)}" alt="" width="54" height="72"><span><b>${MAPS[id].name}</b><small>${MAPS[id].blurb}</small></span></button>`;
+  h += `</div><div class="row"><button id="mBack">Back</button></div>`;
+  modal(h, false, 'scroll');
+  $('card').querySelectorAll('[data-map]').forEach(b => b.onclick = () => pickCOs(mode, b.dataset.map));
+  $('mBack').onclick = openMenu;
+}
+function pickCOs(mode, mapId){
   const picks = {};
   const ask = (side, done) => {
     coPickSide = side;
@@ -2570,10 +2638,10 @@ function pickCOs(mode){
     h += `</div><div class="row"><button id="mBack">Back</button></div>`;
     modal(h, mode === 'hot' && side === 'blue', 'scroll');
     $('card').querySelectorAll('[data-co]').forEach(b => b.onclick = () => { picks[side] = b.dataset.co; done(); });
-    $('mBack').onclick = openMenu;
+    $('mBack').onclick = () => pickMap(mode);
   };
-  const start = () => { closeModal(); clearSave(); newGame(mode, settings.luck, settings.fog, picks); resize();
-    if (typeof Online !== 'undefined') Online.track('game_start', { mode, co: picks, fog: !!settings.fog, luck: !!settings.luck }); };
+  const start = () => { closeModal(); clearSave(); newGame(mode, settings.luck, settings.fog, picks, mapId); resize();
+    if (typeof Online !== 'undefined') Online.track('game_start', { mode, co: picks, fog: !!settings.fog, luck: !!settings.luck, map: mapId || 'classic' }); };
   ask('red', () => {
     if (mode === 'hot') ask('blue', start);
     else { const pool = Object.keys(COS).filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
