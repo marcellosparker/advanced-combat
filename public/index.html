@@ -2579,11 +2579,11 @@ function coInfo(s){
   let h = '';
   for (const side of ['red','blue']){
     const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
-    const pw = k => `<div class="coi-pw"><b>${k === 'cop' ? '⚡' : '⚡⚡'} ${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
+    const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
     h += `<section class="coi">
       <div class="coi-head">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 64)}
         <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-name">${c.n}</span><span class="coi-tag">${c.tag}</span></div></div>
-      ${G.power[side] ? `<div class="coi-active">⚡ ${c[G.power[side]].n} active</div>` : ''}
+      ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
       <p class="coi-d2d">${c.d2d}</p>${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
