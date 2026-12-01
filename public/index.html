@@ -439,15 +439,15 @@ header .logoimg{margin:-6px 0 !important}
 .vtitle .vshield{height:.9em;width:auto;vertical-align:-.1em;margin-right:.18em;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 .coi{text-align:left;padding:12px 0 10px;border-bottom:1.5px solid #c9a26a}
 .coi:first-of-type{padding-top:2px}
-.coi-head{display:flex;gap:12px;align-items:center;justify-content:space-between}
-.coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0}
+.coi-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0;padding-top:4px}
 .coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
 .coi-army .shield{height:1.35em}
 .coi-nl{line-height:1.2}
 .card.scroll .coi-name{font-family:var(--crest);font-weight:900;font-size:17px;line-height:1.1;color:#3a2208}
 .coi-tag{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;color:#5a3a1c}
 .coi-active{display:inline-block;margin:8px 0 0;padding:3px 10px;border-radius:99px;background:#7a1f12;color:#fff4dc;font-weight:700;font-size:13px}
-.card.scroll.left .coi p.coi-d2d{margin:10px 0 8px;font-size:14.5px;color:#3a2208}
+.card.scroll.left .coi p.coi-d2d{margin:5px 0 0;font-size:14.5px;line-height:1.35;color:#3a2208}
 .coi-pw{font-size:14px;line-height:1.4;color:#4a2e14;margin:6px 0}
 .coi-pw b{color:#7a1f12}
 .coi-cost{font-size:12px;color:#7a5a36;white-space:nowrap}
@@ -2583,9 +2583,9 @@ function coInfo(s){
     const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
     h += `<section class="coi">
       <div class="coi-head">
-        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
+        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span><p class="coi-d2d">${c.d2d}</p></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
       ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
-      <p class="coi-d2d">${c.d2d}</p>${pw('cop')}${pw('scop')}
+      ${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
   }
