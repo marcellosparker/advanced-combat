@@ -1170,7 +1170,7 @@ function drawUnitInner(u, fx, fy){
   if (dim) ctx.filter = 'grayscale(1) brightness(.72) contrast(.9)';
   ctx.translate(px, py - fs*.15 - lift);
   if (u.side === 'blue') ctx.scale(-1,1);
-  figure(ctx, u.type, fs, u.side, {map:1});
+  figureFX(ctx, u.type, fs, u.side, {map:1});
   ctx.restore();
   if (onProp) propBadge(tile(fx,fy), fx*T + T*.77, fy*T + T*.23, T*.2);
   const hp = disp(u.hp);
@@ -1459,6 +1459,66 @@ function threatSet(e){
 }
 
 // ---------- UNIT FIGURES (full-color, shaded, posable) ----------
+// ---------- figure finishing pass: bold outer outline + one warm light for every unit ----------
+// figure() draws into an offscreen canvas at the destination's real pixel size; the result gets a thick dark
+// silhouette outline, a warm rim light on the top-left edges and a cool shade on the lower right, then is blitted back.
+// Map tokens (static pose) are cached; battle frames are rendered live.
+const FIG_BOX = { rifle:[-.25,-.36,.38,.2], rocket:[-.22,-.46,.66,.22], scout:[-.3,-.4,.46,.21], tank:[-.33,-.74,.72,.22],
+  howitzer:[-.35,-.5,.37,.21], flak:[-.27,-.33,.3,.2], gunship:[-.38,-.33,.37,.21], heavy:[-.36,-.34,.44,.22] };
+const FXC = [0,1,2].map(() => { const cv = document.createElement('canvas'); return { cv, x: cv.getContext('2d') }; });
+const FIG_CACHE = new Map();
+const FIG_FILTER = (() => { try { const x = document.createElement('canvas').getContext('2d'); x.filter = 'drop-shadow(1px 0 0 #000)'; return x.filter !== 'none' && x.filter !== ''; } catch(e){ return false; } })();
+function figureFX(c, type, s, side, o){
+  o = o || {};
+  const m = c.getTransform(), sc = Math.hypot(m.a, m.b) || 1, flip = m.a < 0;
+  const px = s * sc;                                   // figure size in device pixels
+  if (px < 14) return figure(c, type, s, side, o);    // too small to benefit
+  if (!o.map){                                         // live battle frames: cheap two-pass outline (no offscreen work)
+    const ow2 = Math.max(1.4, px * .014) / sc;
+    c.save(); figure(c, type, s, side, Object.assign({}, o, { sil: ow2, flash: 0 })); c.restore();
+    return figure(c, type, s, side, o);
+  }
+  const key = o.map ? type + '|' + side + '|' + Math.round(px) + '|' + flip + '|' + (o.flash ? 1 : 0) : null;
+  const [x0, y0, x1, y1] = FIG_BOX[type] || [-.4,-.6,.6,.25];
+  const ow = Math.max(1.6, px * .016), pad = Math.ceil(ow) + 2;
+  const W = Math.ceil((x1 - x0) * px) + pad*2, H = Math.ceil((y1 - y0) * px) + pad*2;
+  const draw = (cv) => { c.drawImage(cv, 0, 0, W, H, x0*s - pad/sc, y0*s - pad/sc, W/sc, H/sc); };
+  if (key && FIG_CACHE.has(key)) return draw(FIG_CACHE.get(key));
+  for (const f of FXC){ if (f.cv.width < W) f.cv.width = W; if (f.cv.height < H) f.cv.height = H; f.x.setTransform(1,0,0,1,0,0); f.x.globalCompositeOperation = 'source-over'; f.x.globalAlpha = 1; f.x.clearRect(0,0,f.cv.width,f.cv.height); }
+  const [A, B, Cc] = FXC;
+  // 1. the figure itself
+  A.x.setTransform(sc, 0, 0, sc, pad - x0*px, pad - y0*px);
+  figure(A.x, type, s, side, o);
+  A.x.setTransform(1,0,0,1,0,0);
+  // 2. rim light: silhouette minus itself shifted down-right leaves a band on the lit (top-left in world) edges
+  const d = Math.max(1, px * .012), lx = flip ? -d : d;
+  Cc.x.drawImage(A.cv, 0, 0);
+  Cc.x.globalCompositeOperation = 'destination-out'; Cc.x.drawImage(A.cv, lx, d);
+  Cc.x.globalCompositeOperation = 'source-in'; Cc.x.fillStyle = 'rgba(255,238,200,.55)'; Cc.x.fillRect(0,0,W,H);
+  // 3. shading: a soft cool gradient across the figure, darker away from the light
+  A.x.globalCompositeOperation = 'source-atop';
+  const g = A.x.createLinearGradient(flip ? W : 0, 0, flip ? 0 : W, H);
+  g.addColorStop(0, 'rgba(255,230,170,.10)'); g.addColorStop(.55, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(40,25,70,.22)');
+  A.x.fillStyle = g; A.x.fillRect(0,0,W,H);
+  A.x.drawImage(Cc.cv, 0, 0);
+  A.x.globalCompositeOperation = 'source-over';
+  // 4. bold outline: stamp the silhouette around a ring, tint it ink, then put the figure on top
+  const r = +ow.toFixed(2);
+  if (FIG_FILTER){                                     // one GPU pass: four hard drop-shadows make a solid outline
+    B.x.filter = `drop-shadow(${r}px 0 0 ${FIG.ink}) drop-shadow(-${r}px 0 0 ${FIG.ink}) drop-shadow(0 ${r}px 0 ${FIG.ink}) drop-shadow(0 -${r}px 0 ${FIG.ink})`;
+    B.x.drawImage(A.cv, 0, 0); B.x.filter = 'none';
+  } else {
+    for (let k = 0; k < 8; k++){ const an = k * Math.PI / 4; B.x.drawImage(A.cv, Math.cos(an)*r, Math.sin(an)*r); }
+    B.x.globalCompositeOperation = 'source-in'; B.x.fillStyle = FIG.ink; B.x.fillRect(0,0,W,H);
+    B.x.globalCompositeOperation = 'source-over'; B.x.drawImage(A.cv, 0, 0);
+  }
+  if (key){
+    const keep = document.createElement('canvas'); keep.width = W; keep.height = H; keep.getContext('2d').drawImage(B.cv, 0, 0);
+    if (FIG_CACHE.size > 160) FIG_CACHE.clear();
+    FIG_CACHE.set(key, keep); return draw(keep);
+  }
+  draw(B.cv);
+}
 // figure(c, type, s, side, o): draws a unit facing right, centred near (0,0), feet at about y = +0.16s.
 // o.atk: 0..1 attack swing, o.t: time in ms (idle motion), o.flash: 0..1 white hit flash, o.map: simplified pose for map tokens.
 const FIG = {
@@ -1470,11 +1530,14 @@ function figure(c, type, s, side, o){
   const S = SIDES[side], a = o.atk || 0, t = o.t || 0, I = FIG;
   const lw = Math.max(.9, s*.013);
   const P = (pts) => { c.beginPath(); pts.forEach(([x,y],i) => i ? c.lineTo(x*s,y*s) : c.moveTo(x*s,y*s)); c.closePath(); };
-  const fill = (f, st) => { c.fillStyle = f; c.fill(); if (st !== false){ c.lineWidth = lw; c.strokeStyle = I.ink; c.lineJoin = 'round'; c.stroke(); } };
+  const SIL = o.sil || 0;                                    // silhouette pass: every outlined shape drawn in ink, fattened by SIL
+  const fill = SIL
+    ? (f, st) => { c.fillStyle = I.ink; c.fill(); c.lineWidth = lw + SIL*2; c.strokeStyle = I.ink; c.lineJoin = 'round'; c.stroke(); }
+    : (f, st) => { c.fillStyle = f; c.fill(); if (st !== false){ c.lineWidth = lw; c.strokeStyle = I.ink; c.lineJoin = 'round'; c.stroke(); } };
   const lin = (x0,y0,x1,y1,stops) => { const g = c.createLinearGradient(x0*s,y0*s,x1*s,y1*s); stops.forEach((col,i) => g.addColorStop(i/(stops.length-1), col)); return g; };
   const circ = (x,y,r) => { c.beginPath(); c.arc(x*s,y*s,r*s,0,7); };
   const ell = (x,y,rx,ry,rot) => { c.beginPath(); c.ellipse(x*s,y*s,rx*s,ry*s,rot||0,0,7); };
-  const line = (pts, col, w) => { c.beginPath(); pts.forEach(([x,y],i) => i ? c.lineTo(x*s,y*s) : c.moveTo(x*s,y*s)); c.lineCap = 'round'; c.lineWidth = w*s + lw*2; c.strokeStyle = I.ink; c.stroke(); c.lineWidth = w*s; c.strokeStyle = col; c.stroke(); };
+  const line = (pts, col, w) => { c.beginPath(); pts.forEach(([x,y],i) => i ? c.lineTo(x*s,y*s) : c.moveTo(x*s,y*s)); c.lineCap = 'round'; c.lineWidth = w*s + lw*2 + SIL*2; c.strokeStyle = I.ink; c.stroke(); if (!SIL){ c.lineWidth = w*s; c.strokeStyle = col; c.stroke(); } };
   const steel = (x0,y0,x1,y1) => lin(x0,y0,x1,y1,[I.steelL, I.steel, I.steelD]);
   const team = (x0,y0,x1,y1) => lin(x0,y0,x1,y1,[S.c, S.c, S.d]);
   const rot = (x, y, ang, fn) => { c.save(); c.translate(x*s, y*s); c.rotate(ang); fn(); c.restore(); };
@@ -1494,9 +1557,12 @@ function figure(c, type, s, side, o){
   };
   const arm = (sx, sy, hx, hy, sleeve) => {                     // sleeve from shoulder to hand, gloved fist
     c.beginPath(); c.moveTo(sx*s, sy*s); c.lineTo(hx*s, hy*s); c.lineCap = 'round';
-    c.lineWidth = .042*s + lw*2; c.strokeStyle = I.ink; c.stroke(); c.lineWidth = .042*s; c.strokeStyle = sleeve; c.stroke();
-    circ(hx, hy, .024); fill(lin(hx-.02,hy-.02,hx+.02,hy+.02,[I.leathL, I.leath]));
+    c.lineWidth = .042*s + lw*2 + SIL*2; c.strokeStyle = I.ink; c.stroke(); if (!SIL){ c.lineWidth = .042*s; c.strokeStyle = sleeve; c.stroke(); }
+    circ(hx, hy, .029); fill(lin(hx-.025,hy-.025,hx+.025,hy+.025,[I.leathL, I.leath]));
+    c.strokeStyle = 'rgba(42,24,10,.45)'; c.lineWidth = lw*.8; c.beginPath(); c.arc((hx+.006)*s, (hy+.004)*s, .016*s, -.6, 1.2); c.stroke();   // knuckle crease
   };
+  const folds = (pts, col) => { c.strokeStyle = col || 'rgba(0,0,0,.22)'; c.lineWidth = lw*1.1; c.lineCap = 'round'; for (const [x0,y0,x1,y1,cx,cy] of pts){ c.beginPath(); c.moveTo(x0*s,y0*s); c.quadraticCurveTo(cx*s,cy*s,x1*s,y1*s); c.stroke(); } };
+  const bigHead = (hx, hy, k, fn) => { c.save(); c.translate(hx*s, hy*s); c.scale(k, k); c.translate(-hx*s, -hy*s); fn(); c.restore(); };
   const soldier = (helm, opts) => {
     opts = opts || {};
     // cape behind
@@ -1512,8 +1578,10 @@ function figure(c, type, s, side, o){
     c.beginPath(); c.moveTo(-.1*s,.03*s); c.lineTo(.085*s,.03*s); c.lineTo(.09*s,.07*s);
     for (let q=0;q<6;q++){ const x1 = .09 - (q+1)*.0317; c.quadraticCurveTo((x1+.016)*s,.088*s,x1*s,.07*s); }
     c.closePath(); fill(steel(-.1,.03,.09,.08));
+    c.strokeStyle = 'rgba(70,80,95,.55)'; c.lineWidth = lw*.7; for (let rr=0; rr<2; rr++) for (let q=0;q<7;q++){ c.beginPath(); c.arc((-.09 + q*.027 + rr*.013)*s, (.042 + rr*.014)*s, .007*s, .2, Math.PI-.2); c.stroke(); }   // mail rings
     // tabard with gold trim and emblem
     P([[-.085,-.07],[.065,-.07],[.08,.065],[-.1,.065]]); fill(lin(-.1,-.07,.08,.07,[S.c, S.c, S.d]));
+    folds([[-.06,-.05,-.075,.05,-.075,0],[.035,-.05,.055,.05,.052,0],[-.02,.02,-.03,.055,-.022,.04]]);
     c.strokeStyle = I.gold; c.lineWidth = lw*1.1; c.beginPath(); c.moveTo(-.098*s,.058*s); c.lineTo(.078*s,.058*s); c.stroke();
     P([[-.012,-.04],[.008,-.04],[.008,-.012],[-.002,-.002],[-.012,-.012]]); fill(I.gold);
     P([[-.1,.012],[.084,.012],[.086,.032],[-.102,.032]]); fill(I.leath);
@@ -1522,8 +1590,7 @@ function figure(c, type, s, side, o){
     // pauldrons
     ell(-.075,-.062,.035,.022,-.3); fill(steel(-.11,-.085,-.04,-.04));
     ell(.055,-.062,.033,.021,.3); fill(steel(.02,-.085,.09,-.04));
-    face(-.002, -.13 + bob);
-    helm(-.002, -.13 + bob);
+    bigHead(-.002, -.13 + bob, 1.14, () => { face(-.002, -.13 + bob); helm(-.002, -.13 + bob); });
   };
   const nasalHelm = (hx, hy) => {
     c.beginPath(); c.moveTo((hx-.068)*s,(hy-.01)*s); c.quadraticCurveTo((hx-.07)*s,(hy-.085)*s,hx*s,(hy-.088)*s); c.quadraticCurveTo((hx+.07)*s,(hy-.085)*s,(hx+.068)*s,(hy-.01)*s); c.closePath();
@@ -1544,19 +1611,22 @@ function figure(c, type, s, side, o){
     const leg = (lx, ph, front) => {
       const sw = Math.sin(ph)*.035, knee = [lx + sw*.5 + (front ? .01 : -.01), .085], hoof = [lx + sw, .15];
       c.beginPath(); c.moveTo(lx*s,.03*s); c.lineTo(knee[0]*s,knee[1]*s); c.lineTo(hoof[0]*s,hoof[1]*s); c.lineCap='round'; c.lineJoin='round';
-      c.lineWidth = .028*s + lw*2; c.strokeStyle = I.ink; c.stroke(); c.lineWidth = .028*s; c.strokeStyle = opt.legCol || coatD; c.stroke();
+      c.lineWidth = .028*s + lw*2 + SIL*2; c.strokeStyle = I.ink; c.stroke(); if (!SIL){ c.lineWidth = .028*s; c.strokeStyle = opt.legCol || coatD; c.stroke(); }
       P([[hoof[0]-.018,hoof[1]-.008],[hoof[0]+.02,hoof[1]-.008],[hoof[0]+.022,hoof[1]+.012],[hoof[0]-.02,hoof[1]+.012]]); fill('#3a2412');
     };
     leg(-.12, g+Math.PI, false); leg(.07, g, true);                      // far legs
     c.beginPath(); c.moveTo(-.17*s,-.02*s); c.quadraticCurveTo(-.26*s,.0,-.25*s,(.08+Math.sin(g)*.01)*s); c.quadraticCurveTo(-.22*s,.03*s,-.18*s,.02*s); c.closePath(); fill(mane);
     c.beginPath(); c.ellipse(-.025*s,.01*s,.155*s,.068*s,0,0,7); fill(lin(-.18,-.06,.13,.08,[coat, coat, coatD]));
     c.fillStyle = 'rgba(255,255,255,.22)'; ell(-.05,-.025,.09,.018); c.fill();
+    c.save(); c.beginPath(); c.ellipse(-.025*s,.01*s,.155*s,.068*s,0,0,7); c.clip(); c.fillStyle = 'rgba(40,20,8,.16)'; ell(-.02,.07,.16,.04); c.fill(); c.restore();   // belly shadow
+    c.strokeStyle = 'rgba(40,20,8,.25)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(.06*s,-.02*s); c.quadraticCurveTo(.085*s,.02*s,.07*s,.05*s); c.stroke();   // shoulder muscle
     // neck and head
     c.beginPath(); c.moveTo(.06*s,-.04*s); c.quadraticCurveTo(.1*s,-.12*s,.15*s,-.15*s); c.lineTo(.19*s,-.15*s); c.quadraticCurveTo(.25*s,-.1*s,.255*s,-.075*s); c.quadraticCurveTo(.25*s,-.055*s,.225*s,-.06*s); c.quadraticCurveTo(.19*s,-.08*s,.16*s,-.07*s); c.quadraticCurveTo(.14*s,-.02*s,.12*s,.03*s); c.closePath();
     fill(lin(.06,-.16,.26,.03,[coat, coat, coatD]));
     P([[.155,-.15],[.16,-.19],[.18,-.152]]); fill(coatD);
     c.fillStyle = I.ink; circ(.2,-.12,.009); c.fill(); circ(.24,-.073,.005); c.fill();
     c.beginPath(); c.moveTo(.15*s,-.155*s); c.quadraticCurveTo(.1*s,-.12*s,.065*s,-.04*s); c.lineTo(.085*s,-.05*s); c.quadraticCurveTo(.11*s,-.11*s,.16*s,-.14*s); c.closePath(); fill(mane);
+    c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = lw*.7; for (const q of [0,.03]){ c.beginPath(); c.moveTo((.14-q)*s,(-.14+q*1.3)*s); c.quadraticCurveTo((.11-q)*s,(-.11+q)*s,(.085-q*.5)*s,(-.06+q*.3)*s); c.stroke(); }
     if (opt.bridle){ c.strokeStyle = '#3a2412'; c.lineWidth = lw*1.2; c.beginPath(); c.moveTo(.175*s,-.145*s); c.lineTo(.235*s,-.085*s); c.moveTo(.19*s,-.09*s); c.lineTo(.03*s,-.08*s); c.stroke(); }
     leg(-.1, g, false); leg(.09, g+Math.PI, true);                       // near legs
   };
@@ -1573,17 +1643,24 @@ function figure(c, type, s, side, o){
       P([[-.012,-.004],[.012,-.004],[.012,.045],[-.012,.045]]); fill(I.leath);
       circ(0,.05,.014); fill(I.gold);
       P([[-.045,-.016],[.045,-.016],[.04,.0],[-.04,.0]]); fill(lin(-.05,-.02,.05,0,[I.gold, I.goldD]));
-      P([[-.016,-.016],[.016,-.016],[.012,-.21],[0,-.24],[-.012,-.21]]); fill(steel(-.02,-.22,.02,0));
-      c.strokeStyle = 'rgba(90,100,115,.7)'; c.lineWidth = lw*.9; c.beginPath(); c.moveTo(0,-.03*s); c.lineTo(0,-.19*s); c.stroke();
+      P([[-.02,-.016],[.02,-.016],[.016,-.215],[0,-.25],[-.016,-.215]]); fill(steel(-.025,-.22,.025,0));
+      P([[0,-.016],[.02,-.016],[.016,-.215],[0,-.25]]); c.fillStyle = 'rgba(60,70,85,.28)'; c.fill();                       // shaded half of the blade
+      c.strokeStyle = 'rgba(90,100,115,.7)'; c.lineWidth = lw*.9; c.beginPath(); c.moveTo(0,-.03*s); c.lineTo(0,-.2*s); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = lw*.9; c.beginPath(); c.moveTo(-.011*s,-.04*s); c.lineTo(-.009*s,-.17*s); c.stroke();   // edge glint
     });
     arm(.05, -.055, hx, hy, S.c);
     // round shield with team chevron, rivets and boss
-    const sx = -.085, sy = .012, R = .085;
+    const sx = -.085, sy = .012, R = .096;
     circ(sx, sy, R); fill(lin(sx-R,sy-R,sx+R,sy+R,['#c48a4a', I.wood, I.woodD]));
+    c.save(); circ(sx, sy, R); c.clip(); c.strokeStyle = 'rgba(70,40,15,.35)'; c.lineWidth = lw*.8;
+    for (const q of [-.05,-.017,.017,.05]){ c.beginPath(); c.moveTo((sx+q)*s,(sy-R)*s); c.lineTo((sx+q)*s,(sy+R)*s); c.stroke(); }   // planks
+    c.fillStyle = 'rgba(40,20,8,.25)'; ell(sx+.03, sy+.04, .09, .06, -.5); c.fill(); c.restore();
     c.save(); circ(sx, sy, R); c.clip();
     c.beginPath(); c.moveTo((sx-R)*s,(sy+.03)*s); c.lineTo(sx*s,(sy-.035)*s); c.lineTo((sx+R)*s,(sy+.03)*s); c.lineTo((sx+R)*s,(sy+.07)*s); c.lineTo(sx*s,(sy+.005)*s); c.lineTo((sx-R)*s,(sy+.07)*s); c.closePath(); c.fillStyle = S.c; c.fill();
     c.restore();
-    circ(sx, sy, R); c.lineWidth = .014*s; c.strokeStyle = I.steelD; c.stroke(); c.lineWidth = lw; c.strokeStyle = I.ink; c.stroke();
+    circ(sx, sy, R); c.lineWidth = .016*s; c.strokeStyle = I.steelD; c.stroke();
+    c.beginPath(); c.arc(sx*s, sy*s, R*s, 3.4, 4.9); c.lineWidth = .006*s; c.strokeStyle = I.steelL; c.stroke();                  // rim catches the light
+    circ(sx, sy, R + .008); c.lineWidth = lw; c.strokeStyle = I.ink; c.stroke();
     c.fillStyle = I.steelL; for (let q=0;q<8;q++){ const an = q*Math.PI/4; circ(sx + Math.cos(an)*(R-.012), sy + Math.sin(an)*(R-.012), .006); c.fill(); }
     circ(sx, sy-.005, .026); fill(steel(sx-.03,sy-.03,sx+.02,sy+.02));
     c.fillStyle = 'rgba(255,255,255,.22)'; c.save(); circ(sx, sy, R); c.clip(); ell(sx-.03, sy-.045, .05, .02, -.5); c.fill(); c.restore();   // varnish glint
@@ -1619,9 +1696,13 @@ function figure(c, type, s, side, o){
       c.beginPath(); c.moveTo(-.17*s,-.035*s); c.lineTo(.09*s,-.045*s); c.quadraticCurveTo(.13*s,.02*s,.12*s,.08*s);
       for (let q=0;q<5;q++){ const x1 = .12 - (q+1)*.058; c.quadraticCurveTo((x1+.029)*s,.115*s,x1*s,.08*s); }
       c.closePath(); fill(lin(-.17,-.04,.12,.11,[S.c, S.c, S.d]));
+      folds([[-.14,-.02,-.15,.085,-.155,.03],[-.08,-.03,-.085,.1,-.09,.04],[-.02,-.035,-.02,.1,-.028,.03],[.05,-.04,.06,.09,.05,.02]], 'rgba(0,0,0,.2)');
+      folds([[-.12,-.025,-.125,.06,-.13,.02],[.0,-.035,.005,.07,-.005,.02]], 'rgba(255,255,255,.16)');
       c.strokeStyle = I.gold; c.lineWidth = lw*1.3; c.beginPath(); c.moveTo(-.17*s,.072*s); for (let q=0;q<5;q++){ const x1 = -.17 + (q+1)*.058; c.quadraticCurveTo((x1-.029)*s,.105*s,x1*s,.072*s); } c.stroke();
       c.fillStyle = I.gold; for (const ex of [-.09,.03]){ P([[ex-.015,.0],[ex,-.02],[ex+.015,.0],[ex,.02]]); c.fill(); }
       P([[.16,-.15],[.205,-.15],[.25,-.085],[.23,-.07],[.18,-.1]]); fill(steel(.16,-.15,.25,-.07));
+      c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = lw; c.beginPath(); c.moveTo(.17*s,-.143*s); c.lineTo(.205*s,-.142*s); c.stroke();
+      c.fillStyle = I.gold; circ(.2,-.12,.008); c.fill(); c.strokeStyle = I.ink; c.lineWidth = lw*.6; c.stroke();
     } else {
       P([[-.07,-.055],[.05,-.055],[.06,.0],[-.08,.0]]); fill(lin(-.08,-.06,.06,0,[S.c, S.d]));
       c.strokeStyle = I.gold; c.lineWidth = lw; c.beginPath(); c.moveTo(-.078*s,-.006*s); c.lineTo(.058*s,-.006*s); c.stroke();
@@ -1642,11 +1723,21 @@ function figure(c, type, s, side, o){
     if (knight){ P([[rx-.038,ry-.06],[rx+.033,ry-.06],[rx+.036,ry+.0],[rx-.042,ry+.0]]); fill(lin(rx-.04,ry-.06,rx+.04,ry,[S.c, S.d])); c.fillStyle = I.gold; c.fillRect((rx-.008)*s,(ry-.05)*s,.012*s,.04*s); c.fillRect((rx-.02)*s,(ry-.036)*s,.036*s,.012*s); }
     const hx = rx, hy = ry - .155;
     if (knight){                                              // great helm with eye slit and team plume
+      ell(rx+.03, ry-.095, .034, .022, .35); fill(steel(rx, ry-.12, rx+.06, ry-.07));                           // pauldron
+      c.save(); c.translate(hx*s, (hy+.05)*s); c.scale(1.16, 1.16); c.translate(-hx*s, -(hy+.05)*s);
       c.beginPath(); c.moveTo((hx-.048)*s,(hy+.05)*s); c.lineTo((hx-.05)*s,(hy-.03)*s); c.quadraticCurveTo(hx*s,(hy-.07)*s,(hx+.05)*s,(hy-.03)*s); c.lineTo((hx+.052)*s,(hy+.05)*s); c.closePath(); fill(steel(hx-.05,hy-.07,hx+.05,hy+.05));
       c.fillStyle = I.ink; c.fillRect((hx-.005)*s,(hy-.008)*s,.055*s,.012*s);
       c.fillStyle = 'rgba(42,24,10,.6)'; for (let q=0;q<3;q++){ circ(hx+.03,hy+.02+q*.01,.003); c.fill(); }
       c.fillStyle = 'rgba(255,255,255,.5)'; ell(hx-.025,hy-.02,.01,.025); c.fill();
-      c.beginPath(); c.moveTo(hx*s,(hy-.05)*s); c.quadraticCurveTo((hx-.03)*s,(hy-.16)*s,(hx-.13)*s,(hy-.1)*s); c.quadraticCurveTo((hx-.07)*s,(hy-.11)*s,(hx-.02)*s,(hy-.04)*s); c.closePath(); fill(lin(hx-.13,hy-.16,hx,hy,[S.c, S.d]));
+      // fuller plume: three feathered lobes sweeping back
+      const pw = o.map ? 0 : Math.sin(t/200)*.008;
+      for (const [dx, dy, len, col] of [[-.015,.0,.11,S.d],[0,-.008,.12,S.c],[.008,.006,.09,S.c]]){
+        c.beginPath(); c.moveTo((hx+dx)*s,(hy-.05+dy)*s);
+        c.quadraticCurveTo((hx+dx-.03)*s,(hy-.15+dy)*s,(hx+dx-len)*s,(hy-.12+dy+pw)*s);
+        c.quadraticCurveTo((hx+dx-len*.55)*s,(hy-.1+dy)*s,(hx+dx-.015)*s,(hy-.04+dy)*s); c.closePath(); fill(lin(hx-len,hy-.17,hx,hy,[col, S.d]));
+      }
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo((hx-.01)*s,(hy-.07)*s); c.quadraticCurveTo((hx-.04)*s,(hy-.13)*s,(hx-.09)*s,(hy-.12)*s); c.stroke();
+      c.restore();
       // kite shield with team heraldry
       const sx = rx - .055, sy = ry - .03;
       c.beginPath(); c.moveTo((sx-.04)*s,(sy-.05)*s); c.lineTo((sx+.04)*s,(sy-.05)*s); c.lineTo((sx+.038)*s,(sy+.02)*s); c.quadraticCurveTo(sx*s,(sy+.08)*s,(sx-.038)*s,(sy+.02)*s); c.closePath(); fill(lin(sx-.04,sy-.05,sx+.04,sy+.06,[S.c, S.d]));
@@ -1707,7 +1798,7 @@ function figure(c, type, s, side, o){
       P([[-.13,-.018],[.21,-.014],[.21,.014],[-.13,.018]]); fill(lin(-.13,-.02,.21,.02,['#c48a4a', I.woodD]));
       for (const q of [-.08,.05,.16]){ P([[q-.008,-.022],[q+.008,-.022],[q+.008,.022],[q-.008,.022]]); fill(steel(q-.01,-.02,q+.01,.02)); }
       c.beginPath(); c.moveTo(.11*s,-.17*s); c.quadraticCurveTo(.05*s,-.08*s,.13*s,0); c.quadraticCurveTo(.05*s,.08*s,.11*s,.17*s);
-      c.lineWidth = .03*s + lw*2; c.strokeStyle = I.ink; c.lineCap='round'; c.stroke(); c.lineWidth = .03*s; c.strokeStyle = I.wood; c.stroke();
+      c.lineWidth = .03*s + lw*2 + SIL*2; c.strokeStyle = I.ink; c.lineCap='round'; c.stroke(); c.lineWidth = .03*s; c.strokeStyle = I.wood; c.stroke();
       for (const ty of [-.17,.17]){ circ(.11,ty,.014); fill(I.steelD); }
       const pull = a < .25 ? 0 : .06;
       c.beginPath(); c.moveTo(.11*s,-.17*s); c.lineTo((-.03+pull)*s,0); c.lineTo(.11*s,.17*s); c.lineWidth = Math.max(1, lw*.9); c.strokeStyle = '#f6e7c1'; c.stroke();
@@ -1749,7 +1840,7 @@ function figure(c, type, s, side, o){
     };
     c.save(); c.translate(dive*s, dive*.6*s);
     wing(true);
-    c.beginPath(); c.moveTo(-.18*s,.0); c.quadraticCurveTo(-.27*s,(.0+sw)*s,-.29*s,(-.07+sw)*s); c.lineWidth = .02*s + lw*2; c.strokeStyle = I.ink; c.lineCap='round'; c.stroke(); c.lineWidth = .02*s; c.strokeStyle = '#d99a30'; c.stroke();
+    c.beginPath(); c.moveTo(-.18*s,.0); c.quadraticCurveTo(-.27*s,(.0+sw)*s,-.29*s,(-.07+sw)*s); c.lineWidth = .02*s + lw*2 + SIL*2; c.strokeStyle = I.ink; c.lineCap='round'; c.stroke(); c.lineWidth = .02*s; c.strokeStyle = '#d99a30'; c.stroke();
     P([[-.29,-.07+sw],[-.33,-.11+sw],[-.27,-.11+sw],[-.3,-.15+sw],[-.25,-.09+sw]]); fill('#7a4a22');
     for (const [lx, g] of [[-.15, .012],[-.09,-.012]]){ P([[lx-.024,.02],[lx+.02,.02],[lx+.016+g,.115],[lx-.02+g,.115]]); fill(fur); ell(lx+g,.122,.03,.016); fill('#d99a30'); }
     ell(-.05,.02,.155,.06); fill(fur);
@@ -1834,7 +1925,6 @@ function figure(c, type, s, side, o){
       circ(px, py, .014 + q*.003); fill(stone(px-.02,py-.02,px+.02,py+.02)); }
     c.restore();
   }
-  c.restore();
 }
 
 // ---------- BATTLE SCENE ----------
@@ -1966,7 +2056,7 @@ function sceneSide(rec, which, t, P, w, h){
     bctx.fillStyle = 'rgba(0,0,0,.25)'; bctx.beginPath(); bctx.ellipse(fx, fy + s*.16 + (U[type].air ? h*.3 : 0), s*.17, s*.035, 0, 0, 7); bctx.fill();
     bctx.translate(fx, fy + s*.16); bctx.rotate(-dir * tip * 1.35); bctx.translate(0, -s*.16);
     if (!left) bctx.scale(-1,1);
-    figure(bctx, type, s, side, {atk: dead ? 0 : atk, t: t + i*97, flash});
+    figureFX(bctx, type, s, side, {atk: dead ? 0 : atk, t: t + i*97, flash});
     bctx.restore();
     // weapon effects
     if (firing && !dead){
