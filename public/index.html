@@ -2574,7 +2574,7 @@ function openBuild(x,y){
 let coPickSide = 'red';
 function coCard(id){
   const c = COS[id];
-  return `<span style="display:flex;gap:12px;align-items:center;justify-content:space-between"><span style="display:flex;flex-direction:column;gap:2px;text-align:left"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span>${avatarBox(id, coPickSide, 'idle', 48)}</span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
+  return `<span style="display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;align-self:stretch"><span style="display:flex;flex-direction:column;gap:2px;text-align:left;flex:1;min-width:0"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span>${avatarBox(id, coPickSide, 'idle', 68)}</span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
 }
 function coInfo(s){
   let h = '';
@@ -2583,7 +2583,7 @@ function coInfo(s){
     const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
     h += `<section class="coi">
       <div class="coi-head">
-        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 64)}</div>
+        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
       ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
       <p class="coi-d2d">${c.d2d}</p>${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
