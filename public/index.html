@@ -489,7 +489,7 @@ const ROWS = TOP.concat(TOP.slice().reverse().map(r => r.split('').reverse().joi
 
 // ---------- STATE ----------
 let G = null, ui = {mode:'idle'}, busy = false;
-if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){}, setSound(){}, setMusic(){}, duck(){}, stopMusic(){} };
+if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){}, setSound(){}, setMusic(){}, duck(){}, stopMusic(){}, battleStart(){}, battleStop(){} };
 const SND = window.Sound;
 let settings = {luck:true, fog:false, anim:true, sound:true, music:true};
 try { Object.assign(settings, JSON.parse(localStorage.getItem('advcombat.settings') || '{}')); } catch(e){}
@@ -2188,8 +2188,8 @@ function playBattle(rec){
     const at = (ms, fn) => sfx.push(setTimeout(fn, ms));
     at(P.fire1[0], () => SND.attack(rec.aType)); at(P.hit1[0], () => SND.impact(rec.aType, 0, rec.dHp1 <= 0));
     if (P.fire2){ at(P.fire2[0], () => SND.attack(rec.dType)); at(P.hit2[0], () => SND.impact(rec.dType, 0, rec.aHp1 <= 0)); }
-    SND.duck(.45);
-    const finish = () => { if (done) return; done = true; sfx.forEach(clearTimeout); SND.duck(1); bwrap.classList.add('hide'); battleSkip = null; res(); };
+    SND.battleStart();
+    const finish = () => { if (done) return; done = true; sfx.forEach(clearTimeout); SND.battleStop(); bwrap.classList.add('hide'); battleSkip = null; res(); };
     battleSkip = finish;
     bwrap.classList.remove('hide');
     const frame = () => {
