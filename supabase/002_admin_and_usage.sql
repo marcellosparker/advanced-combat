@@ -31,3 +31,8 @@ begin
 end $function$;
 revoke all on function public.admin_maps(integer) from public, anon;
 grant execute on function public.admin_maps(integer) to authenticated;
+
+-- Difficulty levels + quit tracking (game_leave = page hidden mid-game, game_abandon = new game started mid-game).
+alter table public.events drop constraint if exists events_kind_check;
+alter table public.events add constraint events_kind_check check (kind = any (array['session_start','game_start','game_end','guide_view','tip_click','game_leave','game_abandon']));
+-- admin_quits(days_back): per-difficulty outcomes and the last snapshot of every unfinished game (see live DB for body).

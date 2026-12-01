@@ -113,6 +113,13 @@ button:disabled{opacity:.5}
       <p class="muted" style="margin:0 0 6px">Each visit's source: a <code>?ref=</code> or <code>utm_source</code> tag if the link had one, otherwise the site that linked here, otherwise “direct”. “In a frame” counts visits from embeds such as the itch.io page. Automated browsers aren’t counted. Same period as the charts.</p>
       <div id="t-sources"></div></div>
 
+    <div class="card sec"><h3 style="margin-top:0">AI difficulty</h3>
+      <p class="muted" style="margin:0 0 6px">Games against the AI by difficulty, since difficulty levels launched. “Unfinished” means the game was never won or lost: the player left or started another game.</p>
+      <div id="t-diff"></div>
+      <h3 style="margin-top:16px">Where players quit</h3>
+      <p class="muted" style="margin:0 0 6px" id="quitSum">The state of each unfinished game when the player left it. You = Crimson in games vs the AI.</p>
+      <div id="t-quits"></div></div>
+
     <div class="card sec"><h3 style="margin-top:0">Maps</h3>
       <p class="muted" style="margin:0 0 6px">Games per battlefield, same period as the charts. Games from before the map picker count as Twin Rivers. Player win rate is for finished games against the AI.</p>
       <div id="t-maps"></div></div>
@@ -183,14 +190,14 @@ async function boot(){
 async function load(){
   $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
   const days = +$('range').value;
-  const [ov, daily, users, fb, games, src, maps] = await Promise.all([
+  const [ov, daily, users, fb, games, src, maps, quits] = await Promise.all([
     sb.rpc('admin_overview'), sb.rpc('admin_daily', { days_back: days }), sb.rpc('admin_users'),
-    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days }), sb.rpc('admin_maps', { days_back: days })
+    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days }), sb.rpc('admin_maps', { days_back: days }), sb.rpc('admin_quits', { days_back: days })
   ]);
   $('refresh').disabled = false; $('refresh').textContent = 'Refresh';
   const err = [ov, daily, users, fb, games].find(r => r.error);
   if (err) { $('note').textContent = 'Couldn’t load: ' + err.error.message; return; }
-  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [], maps: (maps && !maps.error && maps.data) || [] };
+  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [], maps: (maps && !maps.error && maps.data) || [], quits: (quits && !quits.error && quits.data) || {by_diff:[], quits:[]} };
   render();
 }
 $('refresh').onclick = load;
@@ -226,9 +233,46 @@ function render(){
   lineChart($('cActivity'), days, act);
   lineChart($('cActive'), days, [{name:'Active players', color:'var(--series-1)', values:D.daily.map(d => d.active_users)}]);
 
-  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps();
+  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps(); renderQuits();
 }
 const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta' };
+const DIFF_NAMES = { easy:'Easy', normal:'Normal', hard:'Hard' };
+function renderQuits(){
+  const Q = D.quits || {}, bd = Q.by_diff || [], qs = Q.quits || [];
+  const got = Object.fromEntries(bd.map(r => [r.diff, r]));
+  const rows = ['easy','normal','hard'].map(k => Object.assign({diff:k, started:0, finished:0, wins:0, losses:0, unfinished:0, avg_days:null}, got[k] || {}))
+    .map(r => Object.assign(r, { win_rate: r.finished ? Math.round(100*r.wins/r.finished) : null, quit_rate: r.started ? Math.round(100*r.unfinished/r.started) : null }));
+  sortable($('t-diff'), rows, [
+    {k:'diff', l:'Difficulty', html:r => `<b>${esc(DIFF_NAMES[r.diff] || r.diff)}</b>`},
+    {k:'started', l:'Started', num:1}, {k:'finished', l:'Finished', num:1},
+    {k:'wins', l:'Player wins', num:1}, {k:'losses', l:'Player losses', num:1},
+    {k:'win_rate', l:'Win rate', num:1, html:r => pct(r.win_rate)},
+    {k:'unfinished', l:'Unfinished', num:1}, {k:'quit_rate', l:'Quit rate', num:1, html:r => pct(r.quit_rate)},
+    {k:'avg_days', l:'Avg days', num:1, html:r => r.avg_days == null ? '—' : r.avg_days}
+  ], {sort:'started', empty:'No games yet'});
+  const ai = qs.filter(q => q.mode === 'ai');
+  if (ai.length){
+    const days = ai.map(q => q.quit_day).sort((a,b) => a-b), med = days[Math.floor(days.length/2)];
+    const behind = ai.filter(q => q.props_red < q.props_blue || q.army_red < q.army_blue * 0.8).length;
+    $('quitSum').textContent = `${ai.length} unfinished games vs the AI. Median quit on day ${med}. ${Math.round(100*behind/ai.length)}% were behind on cities or army when they left. You = Crimson.`;
+  }
+  const rows2 = qs.map(q => Object.assign({}, q, {
+    city_diff: (q.props_red ?? 0) - (q.props_blue ?? 0),
+    army_diff: (q.army_red ?? 0) - (q.army_blue ?? 0),
+    state: q.mode !== 'ai' ? 'Pass & play' : ((q.props_red < q.props_blue || q.army_red < q.army_blue * 0.8) ? 'Behind' : (q.props_red > q.props_blue && q.army_red >= q.army_blue) ? 'Ahead' : 'Even')
+  }));
+  sortable($('t-quits'), rows2, [
+    {k:'left_at', l:'When', html:r => esc(new Date(r.left_at).toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))},
+    {k:'diff', l:'Difficulty', html:r => esc(r.mode === 'ai' ? (DIFF_NAMES[r.diff] || r.diff || '—') : 'Pass & play')},
+    {k:'map', l:'Map', html:r => esc(MAP_NAMES[r.map] || r.map || '—')},
+    {k:'co', l:'You vs AI', html:r => esc(r.co ? `${coName(r.co.red)} vs ${coName(r.co.blue)}` : '—')},
+    {k:'quit_day', l:'Day', num:1},
+    {k:'city_diff', l:'Cities', num:1, html:r => `${r.props_red ?? '—'} – ${r.props_blue ?? '—'}`},
+    {k:'army_diff', l:'Army value', num:1, html:r => `${fmt(r.army_red)} – ${fmt(r.army_blue)}`},
+    {k:'state', l:'State', html:r => `<b style="color:${r.state === 'Behind' ? 'var(--bad, #e06a5a)' : r.state === 'Ahead' ? 'var(--good, #5fbf7a)' : 'inherit'}">${esc(r.state)}</b>`},
+    {k:'leave_kind', l:'How', html:r => esc(r.leave_kind === 'game_abandon' ? 'Started a new game' : 'Left the page')}
+  ], {sort:'left_at', empty:'No unfinished games tracked yet'});
+}
 function renderMaps(){
   const known = Object.keys(MAP_NAMES), got = Object.fromEntries(D.maps.map(r => [r.map, r]));
   const rows = known.concat(D.maps.map(r => r.map).filter(m => !known.includes(m))).map(m => {
