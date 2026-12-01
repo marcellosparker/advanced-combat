@@ -432,6 +432,11 @@ header .logoimg{margin:-6px 0 !important}
 .card.scroll .mapbtn:hover img,.card.scroll .mapbtn:focus-visible img{transform:translateY(-2px);border-color:#8b1a1a}
 .card.scroll .mapbtn:active img{transform:translateY(1px)}
 .card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:18px;color:#2a180a;text-align:center;line-height:1.1}
+.gstat .gshield{height:17px;width:auto;flex:none;margin-right:4px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.stag{display:inline-flex;align-items:center;gap:.28em;white-space:nowrap;vertical-align:bottom}
+.stag .shield{height:1.2em;width:auto;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.stag.big .shield{height:1.35em}
+.vtitle .vshield{height:.9em;width:auto;vertical-align:-.1em;margin-right:.18em;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
 </style>
 </head>
 <body>
@@ -466,6 +471,8 @@ const SIDES = {
   red:  {n:'Crimson', c:'#d8402e', d:'#6e1a10'},
   blue: {n:'Azure', c:'#2f74d0', d:'#132f66'}
 };
+// Side name with its shield from the logo (Crimson = red, Azure = blue).
+const sideTag = (s, cls) => `<span class="stag${cls ? ' ' + cls : ''}"><img class="shield" src="/shield-${s}.webp" alt="" draggable="false">${SIDES[s].n}</span>`;
 const TER = {
   '.': {n:'Plain', s:1}, 'f': {n:'Forest', s:2}, 'm': {n:'Mountain', s:4},
   '=': {n:'Road', s:0}, 'b': {n:'Bridge', s:0}, '~': {n:'River', s:0}, 'w': {n:'Sea', s:0},
@@ -853,9 +860,9 @@ function startTurn(first){
   ui = {mode:'idle'};
   save(); refresh();
   SND.play('horn', 0, isAI(s));
-  if (isAI(s)) { toast(`Day ${G.day} · ${SIDES[s].n} (AI)`); runAI(); }
+  if (isAI(s)) { toast(`Day ${G.day} · ${sideTag(s)} (AI)`, false, true); runAI(); }
   else if (G.mode === 'hot' && !first) passScreen();
-  else toast(`Day ${G.day} · ${SIDES[s].n}`);
+  else toast(`Day ${G.day} · ${sideTag(s)}`, false, true);
 }
 function endTurn(){
   if (G.over) return;
@@ -1392,7 +1399,7 @@ function renderCoBar(){
     h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 56)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
   }
   const t = G.turn;
-  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><span class="dot" style="background:${SIDES[t].c}"></span>${G.funds[t].toLocaleString()} G</span></div>`;
+  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><img class="gshield" src="/shield-${t}.webp" alt="${SIDES[t].n}">${G.funds[t].toLocaleString()} G</span></div>`;
   const parts = h.split('</div><div class="co ');
   $('coBar').innerHTML = parts.length === 2 ? parts[0] + '</div>' + mid + '<div class="co ' + parts[1] : h + mid;
   $('coBar').querySelectorAll('.co').forEach(el => el.onclick = () => coInfo(el.dataset.s));
@@ -1425,7 +1432,7 @@ function shieldIco(){ return '<svg width="12" height="13" viewBox="0 0 12 13" ar
 function tileInfo(x,y,u){
   const t = tile(x,y), d = TER[t.t];
   let s = `<b>${d.n}</b> ` + (u ? coverHTML(starsAt(u,x,y), u.hp, U[u.type].air) : coverHTML(d.s));
-  if (d.prop) s += ` · ${t.owner ? SIDES[t.owner].n : 'Neutral'}` + (t.cap < 20 ? ` · capture ${20-t.cap}/20` : '');
+  if (d.prop) s += ` · ${t.owner ? sideTag(t.owner) : 'Neutral'}` + (t.cap < 20 ? ` · capture ${20-t.cap}/20` : '');
   return s;
 }
 function unitInfo(u){
@@ -1434,8 +1441,8 @@ function unitInfo(u){
 }
 function updatePanel(){
   if (!G) return;
-  if (G.over){ setPanel(`<b>${SIDES[G.over].n} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
-  if (busy || isAI(G.turn)){ setPanel(`${SIDES[G.turn].n} is moving…`, []); return; }
+  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
+  if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
   const endBtn = {l:'End turn', c:'pri', f:confirmEnd};
   if (ui.mode === 'idle'){
     const s = G.turn, c = coOf(s);
@@ -2492,13 +2499,13 @@ function statsHTML(w, l){
   ];
   const how = G.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
   let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coOf(w).n} ${how} on day ${G.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
-  h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${SIDES[w].n}</span><span style="color:${SIDES[l].c}">${SIDES[l].n}</span>`;
+  h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${sideTag(w)}</span><span style="color:${SIDES[l].c}">${sideTag(l)}</span>`;
   for (const [k, x, y] of rows) h += `<span>${k}</span><span>${x}</span><span>${y}</span>`;
   return h + '</div>';
 }
 function showVictory(){
   const w = G.over, l = other(w), el = $('vic');
-  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`;
+  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
   SND.stopMusic(true); SND.play(G.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3);
   let conf = '';
   if (settings.anim) for (let i=0;i<46;i++){
@@ -2511,8 +2518,8 @@ function showVictory(){
     <div class="vcard">
       <div class="vtitle" style="color:${SIDES[w].c}">${title}</div>
       <div class="vstage">
-        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${SIDES[w].n}</small></div></div>
-        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${SIDES[l].n}</small></div></div>
+        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${sideTag(w)}</small></div></div>
+        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${sideTag(l)}</small></div></div>
       </div>
       ${statsHTML(w, l)}
       <div class="vsave" id="vSave"></div>
@@ -2554,7 +2561,7 @@ function coInfo(s){
   let h = '';
   for (const side of ['red','blue']){
     const c = coOf(side);
-    h += `<div style="display:flex;gap:10px;align-items:center;margin-top:10px">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 56)}<h3 style="color:${SIDES[side].d};margin:0">${SIDES[side].n} — ${c.n} (${c.tag})${G.power[side] ? ' · ⚡ ' + c[G.power[side]].n + ' active' : ''}</h3></div>
+    h += `<div style="display:flex;gap:10px;align-items:center;margin-top:10px">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 56)}<h3 style="color:${SIDES[side].d};margin:0">${sideTag(side)} — ${c.n} (${c.tag})${G.power[side] ? ' · ⚡ ' + c[G.power[side]].n + ' active' : ''}</h3></div>
       <p>${c.d2d}</p><p><b>${c.cop.n}</b> — ${Math.ceil(powerCost(side,'cop')).toLocaleString()} charge: ${c.cop.d}</p>
       <p><b>${c.scop.n}</b> — ${Math.ceil(powerCost(side,'scop')).toLocaleString()} charge: ${c.scop.d}</p>
       <p>Meter: ${Math.floor(G.meter[side]).toLocaleString()} / ${Math.ceil(powerCost(side,'scop')).toLocaleString()} (the tick on the bar marks the smaller power)</p>`;
@@ -2573,7 +2580,7 @@ function confirmEnd(){
   if (pwrReady) notes.push('Your commander power is ready and unused.');
   const pc = pendingCaptures(s);
   if (pc.length){
-    const list = pc.map(u => { const t = tile(u.x,u.y); return `<li><b>${U[u.type].n}</b> on ${t.owner ? SIDES[t.owner].n + ' ' : ''}${TER[t.t].n} — ${20 - t.cap}/20 captured, this turn adds ${Math.min(t.cap, Math.floor(disp(u.hp)*capMul(u.side)))}</li>`; }).join('');
+    const list = pc.map(u => { const t = tile(u.x,u.y); return `<li><b>${U[u.type].n}</b> on ${t.owner ? sideTag(t.owner) + ' ' : ''}${TER[t.t].n} — ${20 - t.cap}/20 captured, this turn adds ${Math.min(t.cap, Math.floor(disp(u.hp)*capMul(u.side)))}</li>`; }).join('');
     modal(`<h2>⚑ Unfinished capture${pc.length>1?'s':''}</h2><p>${pc.length===1?'This unit is':'These units are'} partway through a capture and ${pc.length===1?'hasn’t':'haven’t'} acted:</p><ul class="caplist">${list}</ul>
       <div class="row"><button class="pri" id="mCap">Capture &amp; end turn</button></div>
       <div class="row"><button id="mGo">End turn anyway</button><button id="mClose">Keep playing</button></div>`, false, 'scroll');
@@ -2651,7 +2658,7 @@ function pickCOs(mode, mapId){
   const picks = {};
   const ask = (side, done) => {
     coPickSide = side;
-    let h = `<h2 style="color:${SIDES[side].d}">${SIDES[side].n}: choose a commander</h2><div class="grid one">`;
+    let h = `<h2 style="color:${SIDES[side].d}">${sideTag(side, 'big')}: choose a commander</h2><div class="grid one">`;
     for (const id in COS) h += `<button data-co="${id}">${coCard(id)}</button>`;
     h += `</div><div class="row"><button id="mBack">Back</button></div>`;
     modal(h, mode === 'hot' && side === 'blue', 'scroll');
@@ -2667,7 +2674,7 @@ function pickCOs(mode, mapId){
 }
 function passScreen(){
   const s = G.turn;
-  modal(`<h2 style="color:${SIDES[s].d}">${SIDES[s].n}’s turn</h2><p>Day ${G.day}. Pass the phone.</p><div class="row"><button class="pri" id="mGo">Start turn</button></div>`, true);
+  modal(`<h2 style="color:${SIDES[s].d}">${sideTag(s, 'big')}’s turn</h2><p>Day ${G.day}. Pass the phone.</p><div class="row"><button class="pri" id="mGo">Start turn</button></div>`, true);
   $('mGo').onclick = closeModal;
 }
 function gameOver(){
@@ -2679,7 +2686,7 @@ function gameOver(){
   if (typeof Online !== 'undefined') Online.onGameOver();
 }
 let toastTimer = 0;
-function toast(msg, big){ const t = $('toast'); t.textContent = msg; t.classList.toggle('big', !!big); t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), big ? 1800 : 1300); }
+function toast(msg, big, html){ const t = $('toast'); if (html) t.innerHTML = msg; else t.textContent = msg; t.classList.toggle('big', !!big); t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), big ? 1800 : 1300); }
 $('menuBtn').onclick = openMenu;
 if (/[?&]tip=thanks\b/.test(location.search)){ setTimeout(() => toast('♥ Thank you for supporting Battlemax!', true), 900); try { history.replaceState(null, '', location.pathname); } catch(e){} }
 
