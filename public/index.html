@@ -1668,10 +1668,12 @@ function figure(c, type, s, side, o){
     const along = (d) => [px + Math.cos(ang)*d, py + Math.sin(ang)*d];
     soldier(kettleHelm, {plate: true});
     c.fillStyle = I.steelL; for (const [rx2, ry2] of [[-.06,-.058],[.04,-.058],[-.063,-.012],[.045,-.012]]){ circ(rx2, ry2, .0055); c.fill(); }   // breastplate rivets
+    c.fillStyle = 'rgba(40,50,65,.22)'; P([[.01,-.068],[.05,-.068],[.055,.0],[.015,.0]]); c.fill();                       // shaded side of the plate
     arm(-.06, -.055, ...along(.02), S.d);                                                       // far hand low on the shaft
     rot(px, py, ang, () => {
       line([[-.12,0],[.4,0]], I.wood, .02);
       c.strokeStyle = I.woodD; c.lineWidth = lw*.7; c.beginPath(); c.moveTo(-.1*s,.004*s); c.lineTo(.36*s,.004*s); c.stroke();
+      c.strokeStyle = '#5a3a1c'; c.lineWidth = lw*1.2; for (const q of [-.01,.0,.01,.11,.12,.13]){ c.beginPath(); c.moveTo((q-.004)*s,-.011*s); c.lineTo((q+.004)*s,.011*s); c.stroke(); }   // grip wraps
       c.strokeStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.moveTo(-.1*s,-.005*s); c.lineTo(.36*s,-.005*s); c.stroke();
       // swallowtail pennant just under the head
       c.beginPath(); c.moveTo(.37*s,0); c.lineTo(.29*s,0); c.lineTo(.27*s,-.05*s); c.lineTo(.3*s,-.042*s); c.lineTo(.285*s,-.075*s); c.quadraticCurveTo(.33*s,-.07*s,.37*s,-.055*s); c.closePath(); fill(lin(.27,-.08,.37,0,[S.c, S.d]));
@@ -1679,6 +1681,7 @@ function figure(c, type, s, side, o){
       // langets, socket and leaf blade
       P([[.37,-.014],[.4,-.014],[.4,.014],[.37,.014]]); fill(I.steelD);
       P([[.4,-.026],[.47,0],[.4,.026],[.385,0]]); fill(steel(.39,-.03,.47,.03));
+      P([[.4,0],[.47,0],[.4,.026],[.385,0]]); c.fillStyle = 'rgba(60,70,85,.3)'; c.fill();
       c.strokeStyle = 'rgba(90,100,115,.7)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(.395*s,0); c.lineTo(.455*s,0); c.stroke();
       // team tassel
       c.strokeStyle = S.c; c.lineWidth = lw*1.3; c.lineCap = 'round'; for (const dy of [-.01,0,.01]){ c.beginPath(); c.moveTo(.37*s,dy*s); c.lineTo(.355*s,(dy+.04)*s); c.stroke(); }
@@ -1703,6 +1706,7 @@ function figure(c, type, s, side, o){
       c.fillStyle = I.gold; circ(.2,-.12,.008); c.fill(); c.strokeStyle = I.ink; c.lineWidth = lw*.6; c.stroke();
     } else {
       P([[-.07,-.055],[.05,-.055],[.06,.0],[-.08,.0]]); fill(lin(-.08,-.06,.06,0,[S.c, S.d]));
+      folds([[-.05,-.05,-.06,-.004,-.06,-.03],[.02,-.05,.035,-.004,.03,-.03]]);
       c.strokeStyle = I.gold; c.lineWidth = lw; c.beginPath(); c.moveTo(-.078*s,-.006*s); c.lineTo(.058*s,-.006*s); c.stroke();
     }
     // saddle with raised cantle and pommel, stirrup strap
@@ -1716,6 +1720,7 @@ function figure(c, type, s, side, o){
     P([[rx+.008,ry+.09],[rx+.045,ry+.09],[rx+.05,ry+.11],[rx+.008,ry+.11]]); fill(I.boot);
     if (!knight){                                             // flowing team cloak
       c.beginPath(); c.moveTo((rx-.03)*s,(ry-.1)*s); c.quadraticCurveTo((rx-.12)*s,(ry-.06)*s,(rx-.15)*s,(ry+.0+Math.sin(g)*.01)*s); c.lineTo((rx-.1)*s,(ry+.0)*s); c.lineTo((rx-.03)*s,(ry+.01)*s); c.closePath(); fill(lin(rx-.15,ry-.1,rx,ry,[S.c, S.d]));
+      folds([[rx-.05,ry-.08,rx-.12,ry-.01,rx-.1,ry-.06],[rx-.04,ry-.05,rx-.08,ry+.0,rx-.07,ry-.03]]);
     }
     P([[rx-.04,ry-.11],[rx+.035,ry-.11],[rx+.04,ry+.02],[rx-.045,ry+.02]]); fill(knight ? steel(rx-.04,ry-.11,rx+.04,ry+.02) : lin(rx-.04,ry-.11,rx+.04,ry+.02,[S.c, S.d]));
     if (knight){ P([[rx-.038,ry-.06],[rx+.033,ry-.06],[rx+.036,ry+.0],[rx-.042,ry+.0]]); fill(lin(rx-.04,ry-.06,rx+.04,ry,[S.c, S.d])); c.fillStyle = I.gold; c.fillRect((rx-.008)*s,(ry-.05)*s,.012*s,.04*s); c.fillRect((rx-.02)*s,(ry-.036)*s,.036*s,.012*s); }
@@ -1743,9 +1748,12 @@ function figure(c, type, s, side, o){
       if (!o.map) rot(rx+.03, ry-.06, -1.1 + a*1.05, () => { line([[-.08,0],[.44,0]], I.wood, .02); c.strokeStyle = S.c; c.lineWidth = .02*s; for (let q=0;q<4;q++){ c.beginPath(); c.moveTo((.08+q*.08)*s,-.01*s); c.lineTo((.12+q*.08)*s,.01*s); c.stroke(); } P([[.44,-.018],[.53,0],[.44,.018]]); fill(steel(.44,-.02,.53,.02)); P([[.05,-.04],[.05,.04],[-.0,.0]]); fill(steel(0,-.04,.05,.04)); });
       arm(rx+.02, ry-.09, rx+.06, ry-.05, I.steel);
     } else {
+      c.save(); c.translate(hx*s, (hy+.06)*s); c.scale(1.14, 1.14); c.translate(-hx*s, -(hy+.06)*s);
       c.beginPath(); c.moveTo((hx+.05)*s,(hy-.05)*s); c.quadraticCurveTo((hx-.02)*s,(hy-.11)*s,(hx-.08)*s,(hy-.03)*s); c.quadraticCurveTo((hx-.1)*s,(hy+.05)*s,(hx-.06)*s,(hy+.08)*s); c.lineTo((hx+.01)*s,(hy+.07)*s); c.closePath(); fill(lin(hx-.1,hy-.1,hx+.05,hy+.08,[S.c, S.d]));
       face(hx, hy+.005);
       c.beginPath(); c.moveTo((hx-.06)*s,(hy-.0)*s); c.quadraticCurveTo((hx-.04)*s,(hy-.085)*s,(hx+.055)*s,(hy-.045)*s); c.quadraticCurveTo((hx+.02)*s,(hy-.05)*s,(hx-.01)*s,(hy-.04)*s); c.quadraticCurveTo((hx-.045)*s,(hy-.02)*s,(hx-.045)*s,(hy+.03)*s); c.closePath(); fill(lin(hx-.06,hy-.09,hx+.05,hy,[S.c, S.d]));
+      folds([[hx-.04,hy-.04,hx-.07,hy+.04,hx-.065,hy],[hx+.0,hy-.065,hx-.035,hy-.04,hx-.02,hy-.06]]);
+      c.restore();
       line([[rx-.03,ry-.06],[rx-.06,ry-.13]], '#5a3a1c', .02);                // quiver strap & quiver with fletchings
       for (const [qx, qc] of [[-.068, S.c],[-.058, '#f6e7c1'],[-.05, S.c]]){ line([[rx+qx,ry-.15],[rx+qx-.006,ry-.185]], '#8a5a2c', .004); P([[rx+qx-.012,ry-.19],[rx+qx-.0,ry-.19],[rx+qx-.004,ry-.17],[rx+qx-.01,ry-.17]]); fill(qc); }
       P([[rx-.075,ry-.15],[rx-.045,ry-.15],[rx-.04,ry-.08],[rx-.07,ry-.08]]); fill(lin(rx-.075,ry-.15,rx-.04,ry-.08,[I.leathL, I.leath]));
@@ -1757,9 +1765,17 @@ function figure(c, type, s, side, o){
   }
   else if (type === 'howitzer'){                              // Catapult: braced frame, rope-wound axle, sling arm
     const armAng = -2.35 + a*1.9;
-    const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD])); };
+    const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD]));
+      if (SIL) return; c.save(); P(pts); c.clip(); c.strokeStyle = 'rgba(70,40,15,.32)'; c.lineWidth = lw*.7;          // grain along the long side
+      const [a0, b0, c0] = pts, horiz = Math.abs(b0[0]-a0[0]) > Math.abs(c0[1]-b0[1]);
+      for (let q=1;q<4;q++){ const f = q/4; c.beginPath();
+        if (horiz){ const y = a0[1] + (c0[1]-a0[1])*f; c.moveTo(a0[0]*s, y*s); c.bezierCurveTo((a0[0]+.08)*s,(y+.006)*s,(b0[0]-.08)*s,(y-.006)*s,b0[0]*s,y*s); }
+        else { c.moveTo((a0[0] + (b0[0]-a0[0])*f)*s, a0[1]*s); c.lineTo((pts[3][0] + (c0[0]-pts[3][0])*f)*s, c0[1]*s); }
+        c.stroke(); }
+      c.strokeStyle = 'rgba(255,235,200,.3)'; c.beginPath(); c.moveTo(a0[0]*s,(a0[1]+.004)*s); c.lineTo(b0[0]*s,(b0[1]+.004)*s); c.stroke(); c.restore(); };
     // ammo: a small pile of stones behind the frame
-    for (const [bx2, by2, br2] of [[-.27,.12,.03],[-.235,.125,.026],[-.255,.092,.025]]){ circ(bx2, by2, br2); fill(lin(bx2-br2,by2-br2,bx2+br2,by2+br2,['#d6d0c4','#8f897c','#6f6a60'])); }
+    for (const [bx2, by2, br2] of [[-.27,.12,.03],[-.235,.125,.026],[-.255,.092,.025]]){ circ(bx2, by2, br2); fill(lin(bx2-br2,by2-br2,bx2+br2,by2+br2,['#d6d0c4','#8f897c','#6f6a60']));
+      c.fillStyle = 'rgba(255,255,255,.4)'; ell(bx2-br2*.35, by2-br2*.4, br2*.35, br2*.18, -.4); c.fill(); }
     plank([[-.23,.055],[.21,.055],[.21,.1],[-.23,.1]]);
     c.strokeStyle = 'rgba(42,24,10,.35)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(-.2*s,.075*s); c.lineTo(.18*s,.075*s); c.stroke();
     for (const bx2 of [-.21,-.06,.06,.19]){ P([[bx2-.01,.053],[bx2+.01,.053],[bx2+.01,.102],[bx2-.01,.102]]); fill(steel(bx2-.01,.05,bx2+.01,.1)); c.fillStyle = I.ink; circ(bx2,.065,.0035); c.fill(); circ(bx2,.09,.0035); c.fill(); }
@@ -1773,6 +1789,7 @@ function figure(c, type, s, side, o){
       P([[-.02,-.016],[.27,-.012],[.27,.012],[-.02,.016]]); fill(lin(0,-.02,.27,.02,['#c48a4a', I.woodD]));
       for (const q of [.16,.22]){ P([[q-.008,-.016],[q+.008,-.016],[q+.008,.016],[q-.008,.016]]); fill(steel(q-.01,-.02,q+.01,.02)); }
       c.strokeStyle = '#d9c08a'; c.lineWidth = lw*1.4; for (const q of [.06,.075,.09]){ c.beginPath(); c.moveTo(q*s,-.016*s); c.lineTo(q*s,.016*s); c.stroke(); }
+      c.strokeStyle = 'rgba(120,90,40,.6)'; c.lineWidth = lw*.6; for (const q of [.06,.075,.09]){ c.beginPath(); c.moveTo((q-.004)*s,-.012*s); c.lineTo((q+.004)*s,-.004*s); c.moveTo((q-.004)*s,.004*s); c.lineTo((q+.004)*s,.012*s); c.stroke(); }   // rope twist
       c.beginPath(); c.arc(.29*s,0,.05*s,-.2,Math.PI+.2); fill(lin(.24,-.05,.34,.05,['#8a5a2c','#5a3a1c']));
       if (a < .55){ circ(.29,-.035,.042); fill(lin(.25,-.08,.33,.0,['#d6d0c4','#8f897c','#6f6a60'])); c.strokeStyle = 'rgba(42,24,10,.4)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(.275*s,-.05*s); c.lineTo(.29*s,-.03*s); c.lineTo(.305*s,-.045*s); c.stroke(); }
     });
@@ -1781,6 +1798,7 @@ function figure(c, type, s, side, o){
     for (const wx of [-.15,.13]){
       circ(wx,.11,.058); fill(lin(wx-.06,.05,wx+.06,.17,['#c48a4a', I.woodD]));
       c.strokeStyle = I.steelD; c.lineWidth = .01*s; circ(wx,.11,.05); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .004*s; c.beginPath(); c.arc(wx*s,.11*s,.05*s,3.6,4.9); c.stroke();
       c.strokeStyle = 'rgba(42,24,10,.5)'; c.lineWidth = lw; for (let q=0;q<4;q++){ const an = q*Math.PI/4; c.beginPath(); c.moveTo((wx+Math.cos(an)*.045)*s,(.11+Math.sin(an)*.045)*s); c.lineTo((wx-Math.cos(an)*.045)*s,(.11-Math.sin(an)*.045)*s); c.stroke(); }
       circ(wx,.11,.016); fill(steel(wx-.02,.09,wx+.02,.13));
     }
@@ -1788,7 +1806,14 @@ function figure(c, type, s, side, o){
     c.beginPath(); c.moveTo(.19*s,-.145*s); c.quadraticCurveTo(.24*s,-.15*s,.29*s,-.125*s); c.lineTo(.255*s,-.11*s); c.lineTo(.29*s,-.095*s); c.quadraticCurveTo(.24*s,-.1*s,.19*s,-.1*s); c.closePath(); fill(lin(.19,-.15,.29,-.1,[S.c, S.d]));
   }
   else if (type === 'flak'){                                  // Ballista: iron-banded stock, recurve limbs, crank
-    const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD])); };
+    const plank = (pts) => { P(pts); fill(lin(pts[0][0],pts[0][1],pts[2][0],pts[2][1],['#c48a4a', I.wood, I.woodD]));
+      if (SIL) return; c.save(); P(pts); c.clip(); c.strokeStyle = 'rgba(70,40,15,.32)'; c.lineWidth = lw*.7;          // grain along the long side
+      const [a0, b0, c0] = pts, horiz = Math.abs(b0[0]-a0[0]) > Math.abs(c0[1]-b0[1]);
+      for (let q=1;q<4;q++){ const f = q/4; c.beginPath();
+        if (horiz){ const y = a0[1] + (c0[1]-a0[1])*f; c.moveTo(a0[0]*s, y*s); c.bezierCurveTo((a0[0]+.08)*s,(y+.006)*s,(b0[0]-.08)*s,(y-.006)*s,b0[0]*s,y*s); }
+        else { c.moveTo((a0[0] + (b0[0]-a0[0])*f)*s, a0[1]*s); c.lineTo((pts[3][0] + (c0[0]-pts[3][0])*f)*s, c0[1]*s); }
+        c.stroke(); }
+      c.strokeStyle = 'rgba(255,235,200,.3)'; c.beginPath(); c.moveTo(a0[0]*s,(a0[1]+.004)*s); c.lineTo(b0[0]*s,(b0[1]+.004)*s); c.stroke(); c.restore(); };
     plank([[-.21,.055],[.19,.055],[.19,.1],[-.21,.1]]);
     for (const bx2 of [-.2,.18]){ P([[bx2-.012,.053],[bx2+.012,.053],[bx2+.012,.102],[bx2-.012,.102]]); fill(steel(bx2-.012,.05,bx2+.012,.1)); }
     plank([[-.04,.06],[-.005,-.04],[.015,-.04],[.045,.06]]);
@@ -1806,6 +1831,8 @@ function figure(c, type, s, side, o){
     for (const wx of [-.14,.12]){
       circ(wx,.11,.052); fill(lin(wx-.05,.06,wx+.05,.16,['#c48a4a', I.woodD]));
       c.strokeStyle = I.steelD; c.lineWidth = .009*s; circ(wx,.11,.045); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = .004*s; c.beginPath(); c.arc(wx*s,.11*s,.045*s,3.6,4.9); c.stroke();
+      c.strokeStyle = 'rgba(42,24,10,.45)'; c.lineWidth = lw*.8; for (let q=0;q<3;q++){ const an = q*Math.PI/3 + .3; c.beginPath(); c.moveTo((wx+Math.cos(an)*.04)*s,(.11+Math.sin(an)*.04)*s); c.lineTo((wx-Math.cos(an)*.04)*s,(.11-Math.sin(an)*.04)*s); c.stroke(); }
       circ(wx,.11,.015); fill(steel(wx-.02,.09,wx+.02,.13));
     }
     line([[-.19,.055],[-.19,-.13]], I.woodD, .012); circ(-.19,-.135,.012); fill(I.gold);
@@ -1835,6 +1862,7 @@ function figure(c, type, s, side, o){
       for (let q=1;q<n;q++){ const fx = tip[0] + (base[0]-tip[0])*q/n, fy = tip[1] + (base[1]-tip[1])*q/n; c.beginPath(); c.moveTo(X(fx), Y(fy)); c.lineTo(X(-.05 - q*.012), Y(-.15 + q*.012)); c.stroke(); }
       c.beginPath(); c.moveTo(X(root[0]), (root[1]+oy)*s); c.quadraticCurveTo(X(.01), Y(-.17), X(wrist[0]), Y(wrist[1])); c.quadraticCurveTo(X(-.1), Y(-.17), X(-.12), Y(-.09)); c.quadraticCurveTo(X(-.06), Y(-.06), X(root[0]), (root[1]+oy)*s); c.closePath();
       fill(far ? '#c9a46a' : lin(-.12,-.22,0,-.05,['#f6e2b4','#d9b77a']));
+      if (!far && !SIL){ c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = lw*.8; c.beginPath(); c.moveTo(X(-.02), Y(-.16)); c.quadraticCurveTo(X(-.1), Y(-.24), X(-.26), Y(-.26)); c.stroke(); }   // leading-edge sheen
     };
     c.save(); c.translate(dive*s, dive*.6*s);
     wing(true);
@@ -1843,6 +1871,8 @@ function figure(c, type, s, side, o){
     for (const [lx, g] of [[-.15, .012],[-.09,-.012]]){ P([[lx-.024,.02],[lx+.02,.02],[lx+.016+g,.115],[lx-.02+g,.115]]); fill(fur); ell(lx+g,.122,.03,.016); fill('#d99a30'); }
     ell(-.05,.02,.155,.06); fill(fur);
     c.fillStyle = 'rgba(255,255,255,.28)'; ell(-.08,-.01,.08,.016); c.fill();
+    if (!SIL){ c.strokeStyle = 'rgba(120,70,15,.35)'; c.lineWidth = lw*.7; c.lineCap = 'round';
+      for (let q=0;q<9;q++){ const fx = -.18 + q*.03, fy = .03 + (q%2)*.02; c.beginPath(); c.moveTo(fx*s, fy*s); c.quadraticCurveTo((fx+.008)*s,(fy+.012)*s,(fx+.004)*s,(fy+.024)*s); c.stroke(); } }
     P([[-.11,-.035],[.0,-.035],[.015,.02],[-.005,.05],[-.115,.05],[-.125,.015]]); fill(team(-.12,-.04,.02,.05));
     c.strokeStyle = I.gold; c.lineWidth = lw*1.1; c.beginPath(); c.moveTo(-.12*s,.04*s); c.lineTo(.0,.04*s); c.stroke();
     c.fillStyle = I.gold; P([[-.058,-.02],[-.045,.0],[-.058,.02],[-.071,.0]]); c.fill();                     // emblem on the saddle cloth
@@ -1850,15 +1880,19 @@ function figure(c, type, s, side, o){
     for (const [lx, g] of [[.05,.012],[.09,-.012]]){
       P([[lx-.017,.03],[lx+.017,.03],[lx+.013+g,.11],[lx-.013+g,.11]]); fill(lin(lx-.02,.03,lx+.02,.11,['#f1e6cc','#c9b48a']));
       P([[lx-.02+g,.105],[lx+.03+g,.105],[lx+.042+g,.124],[lx+.022+g,.118],[lx+.012+g,.13],[lx+g,.12],[lx-.012+g,.13],[lx-.02+g,.12]]); fill('#f2b93b');
+      c.fillStyle = I.ink; for (const [tx2, ty2] of [[.042,.124],[.012,.13],[-.012,.13]]){ circ(lx+g+tx2, ty2-.002, .0045); c.fill(); }   // talon tips
     }
     // feathered chest leaning forward into the head
     P([[.0,-.03],[.06,-.07],[.12,-.1],[.17,-.085],[.16,-.03],[.12,.05],[.04,.06],[-.01,.03]]); fill(fea);
     c.strokeStyle = 'rgba(42,24,10,.22)'; c.lineWidth = lw*.8;
     for (const [x,y] of [[.06,-.02],[.1,-.04],[.08,.02],[.12,.0]]){ c.beginPath(); c.arc(x*s,y*s,.02*s,.2,Math.PI-.2); c.stroke(); }
     P([[.11,-.11],[.07,-.15],[.11,-.14],[.1,-.18],[.14,-.14]]); fill('#f1e6cc');
+    for (const [nx, ny] of [[.03,-.05],[.06,-.075],[.09,-.09]]){ P([[nx-.02,ny+.02],[nx-.035,ny-.01],[nx+.0,ny+.0],[nx+.01,ny+.025]]); fill('#fffaf0'); }   // neck ruff
     circ(.155,-.1,.048); fill(fea);
     P([[.19,-.12],[.255,-.105],[.268,-.08],[.248,-.068],[.236,-.085],[.19,-.075]]); fill(lin(.19,-.12,.26,-.07,['#ffd46b','#d99a10']));
     c.beginPath(); c.moveTo(.195*s,-.094*s); c.lineTo(.238*s,-.088*s); c.lineWidth = lw*.8; c.strokeStyle = I.ink; c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = lw; c.beginPath(); c.moveTo(.2*s,-.113*s); c.quadraticCurveTo(.235*s,-.108*s,.252*s,-.095*s); c.stroke();   // beak shine
+    c.fillStyle = 'rgba(160,110,30,.35)'; circ(.165,-.085,.016); c.fill();
     P([[.15,-.128],[.186,-.12],[.176,-.108]]); fill(I.ink, false);
     c.fillStyle = '#f2b93b'; circ(.17,-.108,.012); c.fill(); c.fillStyle = I.ink; circ(.172,-.108,.006); c.fill();
     wing(false);
@@ -1874,6 +1908,11 @@ function figure(c, type, s, side, o){
       c.closePath(); fill(stone(cx-rx,cy-ry,cx+rx,cy+ry));
       c.fillStyle = 'rgba(255,255,255,.28)'; ell(cx-rx*.35, cy-ry*.45, rx*.35, ry*.16, -.3); c.fill();
       c.fillStyle = 'rgba(42,24,10,.22)'; for (let q=0;q<4;q++){ circ(cx + Math.cos(seed+q*1.9)*rx*.5, cy + Math.sin(seed*2+q*1.3)*ry*.45, .006); c.fill(); }
+      if (rx > .045 && !SIL){                                    // a hairline crack with a lit lip
+        const a0 = seed*1.7, x0 = cx + Math.cos(a0)*rx*.75, y0 = cy + Math.sin(a0)*ry*.7, x1 = cx + Math.cos(a0)*rx*.15, y1 = cy + Math.sin(a0)*ry*.1 + ry*.15;
+        c.strokeStyle = 'rgba(42,24,10,.55)'; c.lineWidth = lw*.9; c.beginPath(); c.moveTo(x0*s,y0*s); c.lineTo(((x0+x1)/2 + rx*.08)*s, ((y0+y1)/2)*s); c.lineTo(x1*s,y1*s); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = lw*.6; c.beginPath(); c.moveTo((x0-.003)*s,(y0-.003)*s); c.lineTo(((x0+x1)/2 + rx*.08 - .003)*s, ((y0+y1)/2 - .003)*s); c.stroke();
+      }
     };
     const glowSeam = (pts, wdt) => { c.save(); c.shadowColor = S.c; c.shadowBlur = s*.04; c.strokeStyle = S.c; c.lineWidth = Math.max(1.2, s*(wdt||.011)); c.lineCap = 'round'; c.lineJoin = 'round';
       c.beginPath(); pts.forEach(([x,y],i) => i ? c.lineTo(x*s,y*s) : c.moveTo(x*s,y*s)); c.stroke(); c.restore(); };
