@@ -515,7 +515,7 @@ const COS = {
     scop:{n:'Stampede', stars:6, d:'Cavalry and siege +2 move and +40% more attack.'},
     atk:(t,p) => VEH(t) ? 20 + (p==='cop'?20:p==='scop'?40:0) : FOOT(t) ? -10 : 0,
     mv:(t,p) => VEH(t) ? (p==='cop'?1:p==='scop'?2:0) : 0},
-  ash: {n:'Orrin', tag:'Artillery', d2d:'Catapults +25% attack. Direct-fire units −10% attack.',
+  ash: {n:'Master Huo', tag:'Artillery', d2d:'Catapults +25% attack. Direct-fire units −10% attack.',
     cop:{n:'Volley', stars:3, d:'Catapults +1 max range and +25% more attack.'},
     scop:{n:'Meteor Storm', stars:7, d:'Every enemy unit loses 2 HP (never below 1). Catapults keep Volley boosts.'},
     atk:(t,p) => U[t].ind ? 25 + (p?25:0) : -10,
@@ -2331,7 +2331,7 @@ document.getElementById('bOff').addEventListener('click', e => { e.stopPropagati
 const AV = {
   vance: {skin:'#e2ae80', hair:'#6a4a2a', style:'short', hat:'circlet', stache:1},
   bruna: {skin:'#f2c8a6', hair:'#e0a040', style:'pony',  hat:'winged', freckles:1},
-  ash:   {skin:'#8d5a3b', hair:'#e8e8e8', style:'short', hat:'wizard', stache:1, beard:1},
+  ash:   {skin:'#e8bf94', hair:'#4a4440', style:'short', hat:'wizard', stache:1, beard:1},
   mira:  {skin:'#d9a273', hair:'#4a2a20', style:'bob',   hat:'feather', earrings:1},
   rook:  {skin:'#6b4429', hair:'#2a1d14', style:'bald',  hat:'knight', beard:1},
   sable: {skin:'#efc29a', hair:'#7a3a1a', style:'spiky', hat:'hood', paint:1}
@@ -2339,7 +2339,7 @@ const AV = {
 // Painted portraits (public/portraits/<id>-<idle|win|lose>.webp); the vector drawing below is the fallback.
 const PORTRAIT_MOOD = {idle:'idle', power:'win', win:'win', lose:'lose'};
 function avatarSVG(id, side, mood){
-  if (COS[id] && !avatarSVG.off) return `<img class="pimg ${mood}" src="/portraits/${id}-${PORTRAIT_MOOD[mood] || 'idle'}.webp" alt="" draggable="false" onerror="avatarSVG.off=1;this.outerHTML=avatarVec('${id}','${side}','${mood}')">`;
+  if (COS[id] && !avatarSVG.off) return `<img class="pimg ${mood}" src="/portraits/${id}-${PORTRAIT_MOOD[mood] || 'idle'}.webp${id === 'ash' ? '?v=2' : ''}" alt="" draggable="false" onerror="avatarSVG.off=1;this.outerHTML=avatarVec('${id}','${side}','${mood}')">`;
   return avatarVec(id, side, mood);
 }
 function avatarVec(id, side, mood){
