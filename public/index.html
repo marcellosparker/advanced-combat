@@ -437,6 +437,24 @@ header .logoimg{margin:-6px 0 !important}
 .stag .shield{height:1.2em;width:auto;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
 .stag.big .shield{height:1.35em}
 .vtitle .vshield{height:.9em;width:auto;vertical-align:-.1em;margin-right:.18em;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.coi{text-align:left;padding:12px 0 10px;border-bottom:1.5px solid #c9a26a}
+.coi:first-of-type{padding-top:2px}
+.coi-head{display:flex;gap:12px;align-items:center}
+.coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0}
+.coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+.coi-army .shield{height:1.35em}
+.card.scroll .coi-name{font-family:var(--crest);font-weight:900;font-size:19px;line-height:1.1;color:#3a2208}
+.coi-tag{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;color:#5a3a1c}
+.coi-active{display:inline-block;margin:8px 0 0;padding:3px 10px;border-radius:99px;background:#7a1f12;color:#fff4dc;font-weight:700;font-size:13px}
+.card.scroll.left .coi p.coi-d2d{margin:10px 0 8px;font-size:14.5px;color:#3a2208}
+.coi-pw{font-size:14px;line-height:1.4;color:#4a2e14;margin:6px 0}
+.coi-pw b{color:#7a1f12}
+.coi-cost{font-size:12px;color:#7a5a36;white-space:nowrap}
+.coi-meter{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:#7a5a36;font-variant-numeric:tabular-nums}
+.coi-meter i{position:relative;flex:1;height:8px;border-radius:5px;background:#e6cf9c;border:1.5px solid #8a5a2c;overflow:hidden}
+.coi-meter i b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#e0a22c,#f2c44b)}
+.coi-meter i u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#2a180a}
+.card.scroll.left p.coi-note{font-size:12.5px;color:#7a5a36;margin:12px 0 14px}
 </style>
 </head>
 <body>
@@ -2560,13 +2578,17 @@ function coCard(id){
 function coInfo(s){
   let h = '';
   for (const side of ['red','blue']){
-    const c = coOf(side);
-    h += `<div style="display:flex;gap:10px;align-items:center;margin-top:10px">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 56)}<h3 style="color:${SIDES[side].d};margin:0">${sideTag(side)} — ${c.n} (${c.tag})${G.power[side] ? ' · ⚡ ' + c[G.power[side]].n + ' active' : ''}</h3></div>
-      <p>${c.d2d}</p><p><b>${c.cop.n}</b> — ${Math.ceil(powerCost(side,'cop')).toLocaleString()} charge: ${c.cop.d}</p>
-      <p><b>${c.scop.n}</b> — ${Math.ceil(powerCost(side,'scop')).toLocaleString()} charge: ${c.scop.d}</p>
-      <p>Meter: ${Math.floor(G.meter[side]).toLocaleString()} / ${Math.ceil(powerCost(side,'scop')).toLocaleString()} (the tick on the bar marks the smaller power)</p>`;
+    const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
+    const pw = k => `<div class="coi-pw"><b>${k === 'cop' ? '⚡' : '⚡⚡'} ${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
+    h += `<section class="coi">
+      <div class="coi-head">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 64)}
+        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-name">${c.n}</span><span class="coi-tag">${c.tag}</span></div></div>
+      ${G.power[side] ? `<div class="coi-active">⚡ ${c[G.power[side]].n} active</div>` : ''}
+      <p class="coi-d2d">${c.d2d}</p>${pw('cop')}${pw('scop')}
+      <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
+    </section>`;
   }
-  h += `<p style="margin-top:10px">Meters fill from damage: full value for damage taken, half for damage dealt. Any power also gives +10% attack and defense until that side’s next turn. Each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
+  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
   modal('<h2>Commanders</h2>' + h, false, 'scroll left');
   $('mClose').onclick = closeModal;
 }
