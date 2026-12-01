@@ -459,6 +459,16 @@ header .logoimg{margin:-6px 0 !important}
 .coi-meter i b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#e0a22c,#f2c44b)}
 .coi-meter i u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#2a180a}
 .card.scroll.left p.coi-note{font-size:12.5px;color:#7a5a36;margin:12px 0 14px}
+#panel{position:relative}
+#coach{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 10px 9px 12px;border-radius:10px;border:2px solid #2a180a;color:#3a2208;
+  background:linear-gradient(180deg,#fcf0cf,#f0d9a4);box-shadow:0 0 0 1px #c8902e inset,0 3px 0 #2a180a;animation:coachIn .25s ease-out}
+#coach.hide{display:none}
+#coach .ctext{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.35;min-width:0}
+#coach .ctitle{font-family:var(--crest);font-weight:900;font-size:15px;color:#7a1f12}
+#coach .cbtns{display:flex;flex-direction:column;gap:6px;flex:none}
+#coach button{min-height:0;padding:6px 10px;font-size:13px}
+#coach .coff{background:none;border:0;box-shadow:none;color:#7a5a36;text-decoration:underline;padding:2px 4px}
+@keyframes coachIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
@@ -472,6 +482,7 @@ header .logoimg{margin:-6px 0 !important}
   <div id="coBar"></div>
   <div id="board"><canvas id="cv"></canvas><div id="zoomUI"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">&minus;</button><button id="zFit" class="zfit" aria-label="Reset zoom">1&times;</button></div></div>
   <div id="panel">
+    <div id="coach" class="hide" role="status" aria-live="polite"></div>
     <div id="info"></div>
     <div id="btns"></div>
   </div>
@@ -623,7 +634,8 @@ if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){},
 const SND = window.Sound;
 let settings = {luck:true, fog:false, anim:true, sound:true, music:true};
 try { const st = JSON.parse(localStorage.getItem('advcombat.settings') || 'null'); if (st) Object.assign(settings, {diff:'normal'}, st); } catch(e){}
-if (!settings.diff) settings.diff = 'easy';   // first-time players start on Easy; returning players keep the AI they know (Normal)
+if (!settings.diff) settings.diff = 'easy';
+if (settings.tips == null) settings.tips = settings.diff === 'easy';   // first-game tips: on for new players   // first-time players start on Easy; returning players keep the AI they know (Normal)
 const saveSettings = () => { try { localStorage.setItem('advcombat.settings', JSON.stringify(settings)); } catch(e){} };
 SND.setSound(settings.sound); SND.setMusic(settings.music);
 let rngState = 1;
@@ -1472,6 +1484,9 @@ function unitInfo(u){
   return `<b style="color:${SIDES[u.side].d}">${d.n}</b> · ${disp(u.hp)}/10 HP · Move ${mvOf(u)} · Range ${r[0]===r[1]?r[0]:r.join('–')} · Atk ${atkOf(u)}% — ${d.d}`;
 }
 function updatePanel(){
+  updatePanelInner(); coach();
+}
+function updatePanelInner(){
   if (!G) return;
   if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
   if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
@@ -1502,8 +1517,8 @@ function updatePanel(){
     const btns = [];
     if (tg.length) btns.push({l:'Fire', c:'pri', f:() => { ui.mode='target'; ui.targets=tg; updatePanel(); render(); }});
     else if (U[u.type].ind && moved) btns.push({l:'Fire', dis:true, f:()=>{}});
-    if (canCapture(u)) btns.push({l:'Capture', c:'pri', f:() => commit(() => doCapture(u))});
-    btns.push({l:'Wait', f:() => commit(() => {})});
+    if (canCapture(u)) btns.push({l:'Capture', c:'pri', f:() => { tipDone('capture'); commit(() => doCapture(u)); }});
+    btns.push({l:'Wait', f:() => { tipDone('wait'); commit(() => {}); }});
     btns.push({l:'Back', f:undoMove});
     setPanel(unitInfo(u) + (U[u.type].ind && moved ? '<br>Catapults can’t move and fire on the same turn.' : ''), btns);
   } else if (ui.mode === 'target'){
@@ -1519,6 +1534,58 @@ function updatePanel(){
     ]);
   }
 }
+// ---------- First-game tips ----------
+// One short tip at a time, driven by what's on screen. Each tip shows once; it clears itself when the player does
+// the thing it describes, or when they tap Got it. "Hide tips" turns them off (Options brings them back).
+const TIPS_KEY = 'advcombat.tipsSeen';
+let tipsSeen = {}; try { tipsSeen = JSON.parse(localStorage.getItem(TIPS_KEY) || '{}'); } catch(e){}
+const markTip = id => { if (tipsSeen[id]) return; tipsSeen[id] = 1; try { localStorage.setItem(TIPS_KEY, JSON.stringify(tipsSeen)); } catch(e){} };
+const TIPS = {
+  goal:    {t:'Your goal', d:'You lead <b>Crimson</b>, at the bottom. Win by capturing the enemy <b>HQ</b> (the castle at the top) or by defeating every enemy unit.', ok:1},
+  select:  {t:'Move a unit', d:'Tap one of your <b>Footmen</b> to select it.'},
+  move:    {t:'Pick a destination', d:'The bright tiles show where it can go. Head for a <b>city</b> (the cottages) and tap it.'},
+  capture: {t:'Capture it', d:'Tap <b>Capture</b>. A full-health Footman does half a city per turn, so most cities take <b>2 turns</b>. Every city you own pays <b>+1,000 G</b> each day.'},
+  wait:    {t:'End this unit’s move', d:'Tap <b>Wait</b> to stay here. <b>Fire</b> appears when an enemy is in range, and <b>Capture</b> when you’re on a city you don’t own.'},
+  build:   {t:'Build more units', d:'Tap your <b>factory</b> (the striped tent) to spend gold on new units. Footmen and Pikemen are the only units that capture, so keep a few coming.'},
+  end:     {t:'End your turn', d:'Everyone has moved. Tap <b>End turn</b>. Your income arrives at the start of your next turn.'},
+  finish:  {t:'Finish your captures', d:'Units marked <b>⚑</b> are halfway through a capture. Tap each one and choose <b>Capture</b> again. Moving away resets it.', ok:1},
+  attack:  {t:'Reading a fight', d:'The forecast shows the damage you’ll deal and what you’ll take back. <b>Cover</b> (the shields) cuts damage, so attack units standing in the open.', ok:1},
+  power:   {t:'Commander power ready', d:'Your commander’s meter is full enough for a power. Use the <b>⚡</b> button now, or save up for the stronger one.', ok:1},
+  income:  {t:'Gold wins wars', d:'More cities means more gold, and more gold means a bigger army. Grab the neutral cities first, then take the enemy’s.', ok:1}
+};
+function tipFor(){
+  if (!G || G.over || G.mode !== 'ai' || !settings.tips || busy || isAI(G.turn) || !$('modal').classList.contains('hide')) return null;
+  const s = G.turn, want = [];
+  const ready = G.units.filter(u => u.side === s && !u.acted);
+  if (ui.mode === 'idle'){
+    want.push('goal');
+    if (pendingCaptures(s).length) want.push('finish');
+    if (canPower(s,'cop')) want.push('power');
+    if (ready.some(u => U[u.type].cap)) want.push('select');
+    const emptyF = G.tiles.some((row,y) => row.some((t,x) => t.t === 'F' && t.owner === s && !unitAt(x,y)));
+    if (emptyF && G.funds[s] >= costOf(s,'rifle') && (G.day >= 2 || ready.length < G.units.filter(u => u.side === s).length)) want.push('build');
+    if (!ready.length) want.push('end');
+    if (G.day >= 3) want.push('income');
+  } else if (ui.mode === 'move'){ want.push('move'); }
+  else if (ui.mode === 'action'){ want.push(canCapture(ui.sel) ? 'capture' : 'wait'); }
+  else if (ui.mode === 'target' || ui.mode === 'preview'){ want.push('attack'); }
+  return want.find(id => !tipsSeen[id]) || null;
+}
+let tipShown = null;
+function coach(){
+  const box = $('coach'); if (!box) return;
+  const id = tipFor();
+  if (id === tipShown) return;
+  tipShown = id;
+  if (!id){ box.classList.add('hide'); box.innerHTML = ''; return; }
+  const T = TIPS[id];
+  box.innerHTML = `<div class="ctext"><b class="ctitle">${T.t}</b><span>${T.d}</span></div><div class="cbtns">${T.ok ? '<button class="cok">Got it</button>' : ''}<button class="coff">Hide tips</button></div>`;
+  box.classList.remove('hide');
+  const ok = box.querySelector('.cok'); if (ok) ok.onclick = () => { markTip(id); tipShown = null; coach(); };
+  box.querySelector('.coff').onclick = () => { settings.tips = false; saveSettings(); tipShown = null; coach(); toast('Tips off. Turn them back on in Options.'); };
+}
+// Tips that finish when the player does the thing.
+const tipDone = id => { markTip(id); };
 function forecast(a, d){
   const ds = starsAt(d,d.x,d.y), as = starsAt(a,a.x,a.y);
   const dmin = dmgPct(a,d,a.hp,d.hp,ds,0), dmax = G.luck ? dmgPct(a,d,a.hp,d.hp,ds,9) : dmin;
@@ -1555,7 +1622,7 @@ function onTap(x, y){
   if (ui.mode === 'idle'){
     ui.danger = null; ui.info = null;
     if (u && u.side === G.turn && !u.acted){
-      ui = {mode:'move', sel:u, reach:reach(u, VIEW), cursor:[x,y]}; SND.play('select');
+      ui = {mode:'move', sel:u, reach:reach(u, VIEW), cursor:[x,y]}; SND.play('select'); if (U[u.type].cap) tipDone('select');
     } else if (u && u.side !== G.turn){
       ui.danger = threatSet(u);
       ui.info = unitInfo(u) + '<br><span style="color:#ff8a78">Red = where it can strike next turn.</span><br>' + tileInfo(x,y,u);
@@ -1579,7 +1646,7 @@ function onTap(x, y){
           ui = {mode:'idle', info:'<b style="color:#ff8a78">Ambushed!</b> A hidden enemy blocked the path. That unit’s turn is over.'};
           save(); refresh();
         } else {
-          ui = {mode:'action', sel:s, ox, oy, cursor:[ex,ey]};
+          ui = {mode:'action', sel:s, ox, oy, cursor:[ex,ey]}; tipDone('move');
           updatePanel(); render();
         }
       });
@@ -2565,9 +2632,10 @@ $('pwr').addEventListener('click', () => { if (fxSkip) fxSkip(); });
 
 // ---------- MODALS ----------
 function modal(html, solid, look){ look = look || 'scroll'; const sc = look.split(' ').includes('scroll'); $('card').innerHTML = sc ? `<div class="sbody">${html}</div>` : html; $('card').className = 'card ' + look; $('modal').classList.toggle('solid', !!solid); $('modal').classList.remove('hide'); }
-function closeModal(){ $('modal').classList.add('hide'); $('modal').classList.remove('solid'); $('card').className = 'card'; }
+function closeModal(){ $('modal').classList.add('hide'); $('modal').classList.remove('solid'); $('card').className = 'card'; if (G) { tipShown = undefined; coach(); } }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && G && !G.over && !$('modal').classList.contains('solid') && !$('modal').dataset.lock) closeModal(); });
 function openBuild(x,y){
+  tipDone('build');
   const s = G.turn, f = G.funds[s];
   let h = `<h2>Build at factory</h2><p>Funds: <b>${f.toLocaleString()} G</b>. New units can act next turn.</p><div class="grid">`;
   for (const t of ['rifle','rocket','scout','howitzer','tank','flak','gunship','heavy']){
@@ -2608,6 +2676,7 @@ function coInfo(s){
 }
 function pendingCaptures(s){ return G.units.filter(u => u.side === s && !u.acted && canCapture(u) && tile(u.x,u.y).capBy === u.id); }
 function confirmEnd(){
+  if (G.units.every(u => u.side !== G.turn || u.acted)) tipDone('end');
   const s = G.turn;
   const ready = G.units.filter(u => u.side === s && !u.acted).length;
   const pwrReady = canPower(s,'cop') || canPower(s,'scop');
@@ -2653,13 +2722,14 @@ function openMenu(){
   <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
   <div class="row"><button class="pri" id="mAI" aria-label="New game vs AI">New game<br>vs AI</button><button id="mHot" aria-label="Two players, one phone">Two players<br>one phone</button></div>
   <div class="optcap"><span>Options</span></div>
-  <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}${optBtn('mSnd', 'Sound', settings.sound)}${optBtn('mMus', 'Music', settings.music)}</div>
+  <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}${optBtn('mSnd', 'Sound', settings.sound)}${optBtn('mMus', 'Music', settings.music)}${optBtn('mTips', 'Tips', settings.tips)}</div>
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
   <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
-  toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music');
+  toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music'); toggle('mTips', 'tips');
+  $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = null; });
   $('mSnd').addEventListener('click', () => SND.setSound(settings.sound)); $('mMus').addEventListener('click', () => SND.setMusic(settings.music));
   $('mAI').onclick = () => pickMap('ai');
   $('mHot').onclick = () => pickMap('hot');
