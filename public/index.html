@@ -443,8 +443,9 @@ header .logoimg{margin:-6px 0 !important}
 .coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0}
 .coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
 .coi-army .shield{height:1.35em}
-.card.scroll .coi-name{font-family:var(--crest);font-weight:900;font-size:19px;line-height:1.1;color:#3a2208}
-.coi-tag{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;color:#5a3a1c}
+.coi-nl{line-height:1.2}
+.card.scroll .coi-name{font-family:var(--crest);font-weight:900;font-size:17px;line-height:1.1;color:#3a2208}
+.coi-tag{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;color:#5a3a1c}
 .coi-active{display:inline-block;margin:8px 0 0;padding:3px 10px;border-radius:99px;background:#7a1f12;color:#fff4dc;font-weight:700;font-size:13px}
 .card.scroll.left .coi p.coi-d2d{margin:10px 0 8px;font-size:14.5px;color:#3a2208}
 .coi-pw{font-size:14px;line-height:1.4;color:#4a2e14;margin:6px 0}
@@ -2582,7 +2583,7 @@ function coInfo(s){
     const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
     h += `<section class="coi">
       <div class="coi-head">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 64)}
-        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-name">${c.n}</span><span class="coi-tag">${c.tag}</span></div></div>
+        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span></div></div>
       ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
       <p class="coi-d2d">${c.d2d}</p>${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
