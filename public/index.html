@@ -241,13 +241,29 @@ header .brand span{display:inline !important}
 @media (max-width:480px){.gstat{min-width:62px;padding:3px 5px}.gstat .gday{font-size:13px}.gstat .ggold{font-size:12px;gap:4px}.co .tg{display:none}header .brand{font-size:19px}}
 
 /* parchment scroll dialog */
-.card.scroll{position:relative;overflow:visible;max-width:400px;width:calc(100% - 28px);margin:24px 0;padding:26px 30px 22px;text-align:center;border:0;border-radius:3px;
-  background:radial-gradient(ellipse at 50% 40%,#fbf0d2 0,#f2dfb0 70%,#e6cb8e 100%);
-  box-shadow:inset 0 0 0 1px #c9a565,inset 0 10px 14px -8px #8a5a2c88,inset 0 -10px 14px -8px #8a5a2c88,0 14px 30px #000a}
-.card.scroll::before,.card.scroll::after{content:"";position:absolute;left:-14px;right:-14px;height:20px;border-radius:10px;border:2.5px solid #2a180a;
-  background:linear-gradient(90deg,#3a2412 0 9px,#2a180a 9px 11px,transparent 11px calc(100% - 11px),#2a180a calc(100% - 11px) calc(100% - 9px),#3a2412 calc(100% - 9px)),linear-gradient(180deg,#c48a4a 0,#8a5a2c 45%,#5a3a1c 100%);box-shadow:0 3px 0 #2a180a}
-.card.scroll::before{top:-14px}
-.card.scroll::after{bottom:-14px}
+.card.scroll{position:relative;overflow:visible;max-width:400px;width:calc(100% - 28px);margin:32px 0;padding:36px 32px 32px;text-align:center;border:0;border-radius:2px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='matrix(1 0 0 1 0 0)'%3E%3Cg fill='none' stroke='%239a6a34' stroke-linecap='round'%3E%3Cpath d='M3 40V12Q3 3 12 3H40' stroke-width='1.6'/%3E%3Cpath d='M8 40V16Q8 8 16 8H40' stroke-width='1'/%3E%3Cpath d='M14 21q0-7 7-7' stroke-width='1.2'/%3E%3C/g%3E%3Cpath d='M8 1.5l4 5-4 5-4-5z' transform='translate(0 2)' fill='%237a1f12' stroke='%232a180a' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top 12px left 12px/36px 36px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='matrix(-1 0 0 1 40 0)'%3E%3Cg fill='none' stroke='%239a6a34' stroke-linecap='round'%3E%3Cpath d='M3 40V12Q3 3 12 3H40' stroke-width='1.6'/%3E%3Cpath d='M8 40V16Q8 8 16 8H40' stroke-width='1'/%3E%3Cpath d='M14 21q0-7 7-7' stroke-width='1.2'/%3E%3C/g%3E%3Cpath d='M8 1.5l4 5-4 5-4-5z' transform='translate(0 2)' fill='%237a1f12' stroke='%232a180a' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top 12px right 12px/36px 36px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='matrix(1 0 0 -1 0 40)'%3E%3Cg fill='none' stroke='%239a6a34' stroke-linecap='round'%3E%3Cpath d='M3 40V12Q3 3 12 3H40' stroke-width='1.6'/%3E%3Cpath d='M8 40V16Q8 8 16 8H40' stroke-width='1'/%3E%3Cpath d='M14 21q0-7 7-7' stroke-width='1.2'/%3E%3C/g%3E%3Cpath d='M8 1.5l4 5-4 5-4-5z' transform='translate(0 2)' fill='%237a1f12' stroke='%232a180a' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom 12px left 12px/36px 36px no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg transform='matrix(-1 0 0 -1 40 40)'%3E%3Cg fill='none' stroke='%239a6a34' stroke-linecap='round'%3E%3Cpath d='M3 40V12Q3 3 12 3H40' stroke-width='1.6'/%3E%3Cpath d='M8 40V16Q8 8 16 8H40' stroke-width='1'/%3E%3Cpath d='M14 21q0-7 7-7' stroke-width='1.2'/%3E%3C/g%3E%3Cpath d='M8 1.5l4 5-4 5-4-5z' transform='translate(0 2)' fill='%237a1f12' stroke='%232a180a' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom 12px right 12px/36px 36px no-repeat,
+    linear-gradient(#b0804a,#b0804a) top 14px left 48px/calc(100% - 96px) 1.5px no-repeat,linear-gradient(#b0804a,#b0804a) bottom 14px left 48px/calc(100% - 96px) 1.5px no-repeat,
+    linear-gradient(#b0804a,#b0804a) top 48px left 14px/1.5px calc(100% - 96px) no-repeat,linear-gradient(#b0804a,#b0804a) top 48px right 14px/1.5px calc(100% - 96px) no-repeat,
+    linear-gradient(#cfa872,#cfa872) top 18.7px left 48px/calc(100% - 96px) 1px no-repeat,linear-gradient(#cfa872,#cfa872) bottom 18.7px left 48px/calc(100% - 96px) 1px no-repeat,
+    linear-gradient(#cfa872,#cfa872) top 48px left 18.7px/1px calc(100% - 96px) no-repeat,linear-gradient(#cfa872,#cfa872) top 48px right 18.7px/1px calc(100% - 96px) no-repeat,
+    radial-gradient(ellipse 38% 22% at 16% 74%,#b0804226,transparent 70%),
+    radial-gradient(ellipse 30% 18% at 86% 26%,#a0703a22,transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .33 0 0 0 0 .14 0 0 0 1.1 -.35'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23f)' opacity='.4'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 120% 90% at 50% 45%,#fcf2d6 0,#f3e0b2 55%,#e3c58a 88%,#cfa866 100%);
+  box-shadow:inset 0 0 0 1px #a8743c,inset 7px 0 10px -6px #7a4a1c99,inset -7px 0 10px -6px #7a4a1c99,inset 0 22px 16px -14px #4a2d14cc,inset 0 -22px 16px -14px #4a2d14cc,0 18px 36px #000b,0 4px 10px #0006}
+.card.scroll::before,.card.scroll::after{content:"";position:absolute;left:-22px;right:-22px;height:24px;border-radius:12px;border:2.5px solid #2a180a;z-index:1;pointer-events:none;
+  background:
+    radial-gradient(circle at 12px 50%,#fff2b8 0 1.5px,#f0c05a 3px,#c48a2a 6px,#7a4a12 9px,#2a180a 10px,transparent 10.5px),
+    radial-gradient(circle at calc(100% - 12px) 50%,#fff2b8 0 1.5px,#f0c05a 3px,#c48a2a 6px,#7a4a12 9px,#2a180a 10px,transparent 10.5px),
+    linear-gradient(90deg,transparent 22px,#2a180a 22px 24px,#e0b050 24px 27px,#9a6a1c 27px 29px,#2a180a 29px 31px,transparent 31px calc(100% - 31px),#2a180a calc(100% - 31px) calc(100% - 29px),#9a6a1c calc(100% - 29px) calc(100% - 27px),#e0b050 calc(100% - 27px) calc(100% - 24px),#2a180a calc(100% - 24px) calc(100% - 22px),transparent calc(100% - 22px)),
+    repeating-linear-gradient(90deg,transparent 0 23px,#3a24121c 23px 24px,transparent 24px 57px,#ffe0b01c 57px 58px,transparent 58px 89px,#3a241228 89px 90.5px),
+    linear-gradient(180deg,#e2a868 0,#c48a4a 18%,#9a6534 46%,#6e4520 72%,#4a2d14 100%);
+  box-shadow:0 4px 0 #2a180a,0 7px 10px #0007}
+.card.scroll::before{top:-17px}
+.card.scroll::after{bottom:-17px}
 .card.scroll h2{color:#7a1f12;text-shadow:none;font-size:22px;margin:4px 0 8px}
 .card.scroll p{color:#4a2e14;font-size:15px;margin:6px auto 16px;max-width:30ch}
 .card.scroll b{color:#7a1f12}
@@ -305,7 +321,7 @@ header .brand span{display:inline !important}
 .card.scroll button.opt[aria-checked="true"] .box{background:#7a1f12;border-color:#2a180a}
 .card.scroll button.opt[aria-checked="true"] .box::after{content:"";position:absolute;left:28%;top:2%;width:28%;height:58%;border:solid #fff4dc;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .card.scroll .optnote{font-size:12px !important;margin:6px auto 12px !important;color:#7a5a36 !important}
-@media (max-width:480px){.card.scroll{padding:24px 16px 20px}.card.scroll .opts{gap:5px}.card.scroll button.opt{font-size:13px;padding:8px 7px}}
+@media (max-width:480px){.card.scroll{padding:34px 26px 30px}.card.scroll .opts{gap:5px}.card.scroll button.opt{font-size:13px;padding:8px 7px}}
 @media (max-width:380px){.card.scroll button.opt{font-size:12px;gap:4px;padding:8px 5px}.card.scroll button.opt .box{width:13px;height:13px}.card.scroll .mtitle .wm{font-size:25px}.card.scroll .mtitle{gap:8px}}
 
 .card.scroll .sbody{max-height:calc(86vh - 70px);overflow:auto;margin:0 -10px -6px;padding:2px 10px 8px;scrollbar-color:#a8743c transparent}
@@ -409,10 +425,37 @@ header .logoimg{margin:-6px 0 !important}
 #pwr.go.super{animation:pScreen .08s linear .95s 7}
 @keyframes pScreen{50%{transform:translate(3px,-2px)}}
 @media (prefers-reduced-motion:reduce){#pwr.go *{animation-duration:.01s !important;animation-iteration-count:1 !important}}
-.mapgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}
-.card.scroll .mapbtn{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px;margin:0}
-.card.scroll .mapbtn img{width:100%;max-width:120px;aspect-ratio:3/4;height:auto;border-radius:6px;border:2px solid #2a180a;object-fit:cover;background:#2f8fa8}
-.card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:17px;color:#2a180a;text-align:center;line-height:1.1}
+.mapgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin:4px 0 14px}
+.card.scroll button.mapbtn{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;margin:0;background:none !important;border:0 !important;box-shadow:none !important;border-radius:0;min-height:0;cursor:pointer}
+.card.scroll button.mapbtn:hover,.card.scroll button.mapbtn:active{background:none !important;transform:none;box-shadow:none !important}
+.card.scroll .mapbtn img{width:100%;aspect-ratio:3/4;height:auto;border-radius:8px;border:3px solid #2a180a;box-shadow:0 4px 0 rgba(42,24,10,.35);object-fit:cover;background:#2f8fa8;transition:transform .12s}
+.card.scroll .mapbtn:hover img,.card.scroll .mapbtn:focus-visible img{transform:translateY(-2px);border-color:#8b1a1a}
+.card.scroll .mapbtn:active img{transform:translateY(1px)}
+.card.scroll .mapbtn b{font-family:var(--disp);font-weight:400;font-size:18px;color:#2a180a;text-align:center;line-height:1.1}
+.gstat .gshield{height:17px;width:auto;flex:none;margin-right:4px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.stag{display:inline-flex;align-items:center;gap:.28em;white-space:nowrap;vertical-align:bottom}
+.stag .shield{height:1.2em;width:auto;flex:none;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+.stag.big .shield{height:1.35em}
+.vtitle .vshield{height:.9em;width:auto;vertical-align:-.1em;margin-right:.18em;filter:drop-shadow(0 2px 0 rgba(0,0,0,.4))}
+.coi{text-align:left;padding:12px 0 10px;border-bottom:1.5px solid #c9a26a}
+.coi:first-of-type{padding-top:2px}
+.coi-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0;padding-top:4px}
+.coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:5px}
+.coi-army .shield{height:1.35em}
+.coi-nl{line-height:1.2}
+.card.scroll .coi-name{font-family:var(--crest);font-weight:900;font-size:17px;line-height:1.1;color:#3a2208}
+.coi-tag{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;color:#5a3a1c}
+.coi-active{display:inline-block;margin:8px 0 0;padding:3px 10px;border-radius:99px;background:#7a1f12;color:#fff4dc;font-weight:700;font-size:13px}
+.card.scroll.left .coi p.coi-d2d{margin:5px 0 0;font-size:14.5px;line-height:1.35;color:#3a2208}
+.coi-pw{font-size:14px;line-height:1.4;color:#4a2e14;margin:6px 0}
+.coi-pw b{color:#7a1f12}
+.coi-cost{font-size:12px;color:#7a5a36;white-space:nowrap}
+.coi-meter{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:#7a5a36;font-variant-numeric:tabular-nums}
+.coi-meter i{position:relative;flex:1;height:8px;border-radius:5px;background:#e6cf9c;border:1.5px solid #8a5a2c;overflow:hidden}
+.coi-meter i b{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#e0a22c,#f2c44b)}
+.coi-meter i u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#2a180a}
+.card.scroll.left p.coi-note{font-size:12.5px;color:#7a5a36;margin:12px 0 14px}
 </style>
 </head>
 <body>
@@ -447,6 +490,8 @@ const SIDES = {
   red:  {n:'Crimson', c:'#d8402e', d:'#6e1a10'},
   blue: {n:'Azure', c:'#2f74d0', d:'#132f66'}
 };
+// Side name with its shield from the logo (Crimson = red, Azure = blue).
+const sideTag = (s, cls) => `<span class="stag${cls ? ' ' + cls : ''}"><img class="shield" src="/shield-${s}.webp" alt="" draggable="false">${SIDES[s].n}</span>`;
 const TER = {
   '.': {n:'Plain', s:1}, 'f': {n:'Forest', s:2}, 'm': {n:'Mountain', s:4},
   '=': {n:'Road', s:0}, 'b': {n:'Bridge', s:0}, '~': {n:'River', s:0}, 'w': {n:'Sea', s:0},
@@ -496,7 +541,7 @@ const COS = {
     scop:{n:'Stampede', stars:6, d:'Cavalry and siege +2 move and +40% more attack.'},
     atk:(t,p) => VEH(t) ? 20 + (p==='cop'?20:p==='scop'?40:0) : FOOT(t) ? -10 : 0,
     mv:(t,p) => VEH(t) ? (p==='cop'?1:p==='scop'?2:0) : 0},
-  ash: {n:'Orrin', tag:'Artillery', d2d:'Catapults +25% attack. Direct-fire units −10% attack.',
+  ash: {n:'Master Huo', tag:'Artillery', d2d:'Catapults +25% attack. Direct-fire units −10% attack.',
     cop:{n:'Volley', stars:3, d:'Catapults +1 max range and +25% more attack.'},
     scop:{n:'Meteor Storm', stars:7, d:'Every enemy unit loses 2 HP (never below 1). Catapults keep Volley boosts.'},
     atk:(t,p) => U[t].ind ? 25 + (p?25:0) : -10,
@@ -834,9 +879,9 @@ function startTurn(first){
   ui = {mode:'idle'};
   save(); refresh();
   SND.play('horn', 0, isAI(s));
-  if (isAI(s)) { toast(`Day ${G.day} · ${SIDES[s].n} (AI)`); runAI(); }
+  if (isAI(s)) { toast(`Day ${G.day} · ${sideTag(s)} (AI)`, false, true); runAI(); }
   else if (G.mode === 'hot' && !first) passScreen();
-  else toast(`Day ${G.day} · ${SIDES[s].n}`);
+  else toast(`Day ${G.day} · ${sideTag(s)}`, false, true);
 }
 function endTurn(){
   if (G.over) return;
@@ -1373,7 +1418,7 @@ function renderCoBar(){
     h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 56)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
   }
   const t = G.turn;
-  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><span class="dot" style="background:${SIDES[t].c}"></span>${G.funds[t].toLocaleString()} G</span></div>`;
+  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><img class="gshield" src="/shield-${t}.webp" alt="${SIDES[t].n}">${G.funds[t].toLocaleString()} G</span></div>`;
   const parts = h.split('</div><div class="co ');
   $('coBar').innerHTML = parts.length === 2 ? parts[0] + '</div>' + mid + '<div class="co ' + parts[1] : h + mid;
   $('coBar').querySelectorAll('.co').forEach(el => el.onclick = () => coInfo(el.dataset.s));
@@ -1406,7 +1451,7 @@ function shieldIco(){ return '<svg width="12" height="13" viewBox="0 0 12 13" ar
 function tileInfo(x,y,u){
   const t = tile(x,y), d = TER[t.t];
   let s = `<b>${d.n}</b> ` + (u ? coverHTML(starsAt(u,x,y), u.hp, U[u.type].air) : coverHTML(d.s));
-  if (d.prop) s += ` · ${t.owner ? SIDES[t.owner].n : 'Neutral'}` + (t.cap < 20 ? ` · capture ${20-t.cap}/20` : '');
+  if (d.prop) s += ` · ${t.owner ? sideTag(t.owner) : 'Neutral'}` + (t.cap < 20 ? ` · capture ${20-t.cap}/20` : '');
   return s;
 }
 function unitInfo(u){
@@ -1415,8 +1460,8 @@ function unitInfo(u){
 }
 function updatePanel(){
   if (!G) return;
-  if (G.over){ setPanel(`<b>${SIDES[G.over].n} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
-  if (busy || isAI(G.turn)){ setPanel(`${SIDES[G.turn].n} is moving…`, []); return; }
+  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
+  if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
   const endBtn = {l:'End turn', c:'pri', f:confirmEnd};
   if (ui.mode === 'idle'){
     const s = G.turn, c = coOf(s);
@@ -2312,7 +2357,7 @@ document.getElementById('bOff').addEventListener('click', e => { e.stopPropagati
 const AV = {
   vance: {skin:'#e2ae80', hair:'#6a4a2a', style:'short', hat:'circlet', stache:1},
   bruna: {skin:'#f2c8a6', hair:'#e0a040', style:'pony',  hat:'winged', freckles:1},
-  ash:   {skin:'#8d5a3b', hair:'#e8e8e8', style:'short', hat:'wizard', stache:1, beard:1},
+  ash:   {skin:'#e8bf94', hair:'#4a4440', style:'short', hat:'wizard', stache:1, beard:1},
   mira:  {skin:'#d9a273', hair:'#4a2a20', style:'bob',   hat:'feather', earrings:1},
   rook:  {skin:'#6b4429', hair:'#2a1d14', style:'bald',  hat:'knight', beard:1},
   sable: {skin:'#efc29a', hair:'#7a3a1a', style:'spiky', hat:'hood', paint:1}
@@ -2320,7 +2365,7 @@ const AV = {
 // Painted portraits (public/portraits/<id>-<idle|win|lose>.webp); the vector drawing below is the fallback.
 const PORTRAIT_MOOD = {idle:'idle', power:'win', win:'win', lose:'lose'};
 function avatarSVG(id, side, mood){
-  if (COS[id] && !avatarSVG.off) return `<img class="pimg ${mood}" src="/portraits/${id}-${PORTRAIT_MOOD[mood] || 'idle'}.webp" alt="" draggable="false" onerror="avatarSVG.off=1;this.outerHTML=avatarVec('${id}','${side}','${mood}')">`;
+  if (COS[id] && !avatarSVG.off) return `<img class="pimg ${mood}" src="/portraits/${id}-${PORTRAIT_MOOD[mood] || 'idle'}.webp${id === 'ash' ? '?v=2' : ''}" alt="" draggable="false" onerror="avatarSVG.off=1;this.outerHTML=avatarVec('${id}','${side}','${mood}')">`;
   return avatarVec(id, side, mood);
 }
 function avatarVec(id, side, mood){
@@ -2473,13 +2518,13 @@ function statsHTML(w, l){
   ];
   const how = G.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
   let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coOf(w).n} ${how} on day ${G.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
-  h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${SIDES[w].n}</span><span style="color:${SIDES[l].c}">${SIDES[l].n}</span>`;
+  h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${sideTag(w)}</span><span style="color:${SIDES[l].c}">${sideTag(l)}</span>`;
   for (const [k, x, y] of rows) h += `<span>${k}</span><span>${x}</span><span>${y}</span>`;
   return h + '</div>';
 }
 function showVictory(){
   const w = G.over, l = other(w), el = $('vic');
-  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`;
+  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
   SND.stopMusic(true); SND.play(G.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3);
   let conf = '';
   if (settings.anim) for (let i=0;i<46;i++){
@@ -2492,8 +2537,8 @@ function showVictory(){
     <div class="vcard">
       <div class="vtitle" style="color:${SIDES[w].c}">${title}</div>
       <div class="vstage">
-        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${SIDES[w].n}</small></div></div>
-        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${SIDES[l].n}</small></div></div>
+        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${sideTag(w)}</small></div></div>
+        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${sideTag(l)}</small></div></div>
       </div>
       ${statsHTML(w, l)}
       <div class="vsave" id="vSave"></div>
@@ -2529,18 +2574,22 @@ function openBuild(x,y){
 let coPickSide = 'red';
 function coCard(id){
   const c = COS[id];
-  return `<span style="display:flex;gap:10px;align-items:center">${avatarBox(id, coPickSide, 'idle', 48)}<span style="display:flex;flex-direction:column;gap:2px"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span></span><small><b>⚡ ${c.cop.n}</b>: ${c.cop.d}</small><small><b>⚡⚡ ${c.scop.n}</b>: ${c.scop.d}</small>`;
+  return `<span style="display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;align-self:stretch"><span style="display:flex;flex-direction:column;gap:2px;text-align:left;flex:1;min-width:0"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span>${avatarBox(id, coPickSide, 'idle', 68)}</span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
 }
 function coInfo(s){
   let h = '';
   for (const side of ['red','blue']){
-    const c = coOf(side);
-    h += `<div style="display:flex;gap:10px;align-items:center;margin-top:10px">${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 56)}<h3 style="color:${SIDES[side].d};margin:0">${SIDES[side].n} — ${c.n} (${c.tag})${G.power[side] ? ' · ⚡ ' + c[G.power[side]].n + ' active' : ''}</h3></div>
-      <p>${c.d2d}</p><p><b>${c.cop.n}</b> — ${Math.ceil(powerCost(side,'cop')).toLocaleString()} charge: ${c.cop.d}</p>
-      <p><b>${c.scop.n}</b> — ${Math.ceil(powerCost(side,'scop')).toLocaleString()} charge: ${c.scop.d}</p>
-      <p>Meter: ${Math.floor(G.meter[side]).toLocaleString()} / ${Math.ceil(powerCost(side,'scop')).toLocaleString()} (the tick on the bar marks the smaller power)</p>`;
+    const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
+    const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
+    h += `<section class="coi">
+      <div class="coi-head">
+        <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span><p class="coi-d2d">${c.d2d}</p></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
+      ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
+      ${pw('cop')}${pw('scop')}
+      <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
+    </section>`;
   }
-  h += `<p style="margin-top:10px">Meters fill from damage: full value for damage taken, half for damage dealt. Any power also gives +10% attack and defense until that side’s next turn. Each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
+  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
   modal('<h2>Commanders</h2>' + h, false, 'scroll left');
   $('mClose').onclick = closeModal;
 }
@@ -2554,7 +2603,7 @@ function confirmEnd(){
   if (pwrReady) notes.push('Your commander power is ready and unused.');
   const pc = pendingCaptures(s);
   if (pc.length){
-    const list = pc.map(u => { const t = tile(u.x,u.y); return `<li><b>${U[u.type].n}</b> on ${t.owner ? SIDES[t.owner].n + ' ' : ''}${TER[t.t].n} — ${20 - t.cap}/20 captured, this turn adds ${Math.min(t.cap, Math.floor(disp(u.hp)*capMul(u.side)))}</li>`; }).join('');
+    const list = pc.map(u => { const t = tile(u.x,u.y); return `<li><b>${U[u.type].n}</b> on ${t.owner ? sideTag(t.owner) + ' ' : ''}${TER[t.t].n} — ${20 - t.cap}/20 captured, this turn adds ${Math.min(t.cap, Math.floor(disp(u.hp)*capMul(u.side)))}</li>`; }).join('');
     modal(`<h2>⚑ Unfinished capture${pc.length>1?'s':''}</h2><p>${pc.length===1?'This unit is':'These units are'} partway through a capture and ${pc.length===1?'hasn’t':'haven’t'} acted:</p><ul class="caplist">${list}</ul>
       <div class="row"><button class="pri" id="mCap">Capture &amp; end turn</button></div>
       <div class="row"><button id="mGo">End turn anyway</button><button id="mClose">Keep playing</button></div>`, false, 'scroll');
@@ -2632,7 +2681,7 @@ function pickCOs(mode, mapId){
   const picks = {};
   const ask = (side, done) => {
     coPickSide = side;
-    let h = `<h2 style="color:${SIDES[side].d}">${SIDES[side].n}: choose a commander</h2><div class="grid one">`;
+    let h = `<h2 style="color:${SIDES[side].d}">${sideTag(side, 'big')}: choose a commander</h2><div class="grid one">`;
     for (const id in COS) h += `<button data-co="${id}">${coCard(id)}</button>`;
     h += `</div><div class="row"><button id="mBack">Back</button></div>`;
     modal(h, mode === 'hot' && side === 'blue', 'scroll');
@@ -2648,7 +2697,7 @@ function pickCOs(mode, mapId){
 }
 function passScreen(){
   const s = G.turn;
-  modal(`<h2 style="color:${SIDES[s].d}">${SIDES[s].n}’s turn</h2><p>Day ${G.day}. Pass the phone.</p><div class="row"><button class="pri" id="mGo">Start turn</button></div>`, true);
+  modal(`<h2 style="color:${SIDES[s].d}">${sideTag(s, 'big')}’s turn</h2><p>Day ${G.day}. Pass the phone.</p><div class="row"><button class="pri" id="mGo">Start turn</button></div>`, true);
   $('mGo').onclick = closeModal;
 }
 function gameOver(){
@@ -2660,7 +2709,7 @@ function gameOver(){
   if (typeof Online !== 'undefined') Online.onGameOver();
 }
 let toastTimer = 0;
-function toast(msg, big){ const t = $('toast'); t.textContent = msg; t.classList.toggle('big', !!big); t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), big ? 1800 : 1300); }
+function toast(msg, big, html){ const t = $('toast'); if (html) t.innerHTML = msg; else t.textContent = msg; t.classList.toggle('big', !!big); t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), big ? 1800 : 1300); }
 $('menuBtn').onclick = openMenu;
 if (/[?&]tip=thanks\b/.test(location.search)){ setTimeout(() => toast('♥ Thank you for supporting Battlemax!', true), 900); try { history.replaceState(null, '', location.pathname); } catch(e){} }
 
