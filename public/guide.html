@@ -87,5 +87,21 @@ footer{text-align:center;color:#e9cf96;font-size:14px;padding:0 12px 30px} foote
 <p style="text-align:center;margin-top:24px"><a class="cta" href="/">Start a battle</a></p>
 </main>
 <footer><a href="/">Play Battlemax</a> · <a href="/guide">Game guide</a></footer>
+<script src="/api/config"></script>
+<script>
+// Count guide visits in the same events table as the game (anonymous; bots skipped).
+(function(){ try {
+  var c = window.AC_CONFIG || {}; if (!c.supabaseUrl || !c.supabaseAnonKey) return;
+  if (navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|whatsapp|discord|telegram/i.test(navigator.userAgent)) return;
+  var q = new URLSearchParams(location.search), d = { path: location.pathname }, ref = q.get('ref') || q.get('utm_source');
+  if (ref) d.ref = ref.toLowerCase().slice(0, 60);
+  if (document.referrer){ var h = new URL(document.referrer).hostname.replace(/^www\./,''); if (h && h !== location.hostname) d.referrer = h; }
+  if (!d.ref && !d.referrer) d.ref = 'direct';
+  var dev = null; try { dev = localStorage.getItem('advcombat.device'); } catch(e){}
+  fetch(c.supabaseUrl + '/rest/v1/events', { method:'POST', keepalive:true, headers:{ apikey:c.supabaseAnonKey, Authorization:'Bearer ' + c.supabaseAnonKey, 'Content-Type':'application/json', Prefer:'return=minimal' },
+    body: JSON.stringify({ kind:'guide_view', data:d, device_id: dev, session_id: (crypto.randomUUID ? crypto.randomUUID() : null), client_version:'guide' }) }).catch(function(){});
+} catch(e){} })();
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

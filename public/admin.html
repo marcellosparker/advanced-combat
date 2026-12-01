@@ -109,6 +109,10 @@ button:disabled{opacity:.5}
       <div class="card chart"><h3>Active players per day</h3><div class="desc">Signed-in players who opened the game or saved a game</div><div class="plot" id="cActive"></div></div>
     </div>
 
+    <div class="card sec"><h3 style="margin-top:0">Where players come from</h3>
+      <p class="muted" style="margin:0 0 6px">Each visit's source: a <code>?ref=</code> or <code>utm_source</code> tag if the link had one, otherwise the site that linked here, otherwise “direct”. “In a frame” counts visits from embeds such as the itch.io page. Automated browsers aren’t counted. Same period as the charts.</p>
+      <div id="t-sources"></div></div>
+
     <div class="card sec">
       <div class="tabs" id="tabs">
         <button data-t="users" class="on">Players</button>
@@ -175,14 +179,14 @@ async function boot(){
 async function load(){
   $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
   const days = +$('range').value;
-  const [ov, daily, users, fb, games] = await Promise.all([
+  const [ov, daily, users, fb, games, src] = await Promise.all([
     sb.rpc('admin_overview'), sb.rpc('admin_daily', { days_back: days }), sb.rpc('admin_users'),
-    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 })
+    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days })
   ]);
   $('refresh').disabled = false; $('refresh').textContent = 'Refresh';
   const err = [ov, daily, users, fb, games].find(r => r.error);
   if (err) { $('note').textContent = 'Couldn’t load: ' + err.error.message; return; }
-  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {} };
+  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [] };
   render();
 }
 $('refresh').onclick = load;
@@ -218,7 +222,16 @@ function render(){
   lineChart($('cActivity'), days, act);
   lineChart($('cActive'), days, [{name:'Active players', color:'var(--series-1)', values:D.daily.map(d => d.active_users)}]);
 
-  renderUsers(); renderFeedback(); renderGames(); renderCos();
+  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources();
+}
+function renderSources(){
+  const rows = D.sources.map(r => Object.assign({}, r, { play_rate: r.visits ? r.games_started / r.visits : null }));
+  sortable($('t-sources'), rows, [
+    {k:'source', l:'Source', html:r => `<b>${esc(r.source)}</b>`},
+    {k:'visits', l:'Visits', num:1}, {k:'devices', l:'Devices', num:1},
+    {k:'games_started', l:'Games started', num:1}, {k:'play_rate', l:'Games / visit', num:1, html:r => r.play_rate == null ? '—' : r.play_rate.toFixed(2)},
+    {k:'games_finished', l:'Finished', num:1}, {k:'embedded_visits', l:'In a frame', num:1}, {k:'guide_views', l:'Guide views', num:1}
+  ], {sort:'visits', empty:'No visits in this period'});
 }
 
 // ---------- charts (SVG, hover tooltips) ----------

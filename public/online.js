@@ -4,7 +4,7 @@
 // Talks to Supabase. Everything here is optional: if config is missing or
 // the network fails, the game keeps working offline.
 // ============================================================
-const CLIENT_VERSION = '0.8.1';
+const CLIENT_VERSION = '0.9.0';
 const Online = (() => {
   const cfg = window.AC_CONFIG || {};
   const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
@@ -17,8 +17,25 @@ const Online = (() => {
   const SESSION_ID = uuid();
   function deviceId(){ try { let d = localStorage.getItem(DEVICE_KEY); if (!d) { d = uuid(); localStorage.setItem(DEVICE_KEY, d); } return d; } catch(e){ return null; } }
   // Usage tracking: what happened, never personal details. Fire-and-forget; failures are ignored.
+  // Automated browsers (test runners, crawlers, link previewers) are not counted.
+  const IS_BOT = (() => { try { return !!navigator.webdriver || /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|embedly|whatsapp|discord|telegram/i.test(navigator.userAgent); } catch(e){ return false; } })();
+  // Where this visit came from: ?ref= / utm_* tags first, then the referring site; "direct" when neither.
+  function visitSource(){
+    const out = {};
+    try {
+      const q = new URLSearchParams(location.search);
+      const ref = q.get('ref') || q.get('utm_source');
+      if (ref) out.ref = ref.toLowerCase().slice(0, 60);
+      for (const k of ['utm_medium','utm_campaign']) if (q.get(k)) out[k] = q.get(k).slice(0, 60);
+      if (document.referrer){ const h = new URL(document.referrer).hostname.replace(/^www\./,''); if (h && h !== location.hostname) out.referrer = h; }
+      out.embedded = window.top !== window.self;
+      out.path = location.pathname;
+    } catch(e){}
+    if (!out.ref && !out.referrer) out.ref = 'direct';
+    return out;
+  }
   function track(kind, data){
-    if (!configured) return;
+    if (!configured || IS_BOT) return;
     try {
       sb.from('events').insert({ kind, data: data || {}, device_id: deviceId(), session_id: SESSION_ID,
         user_id: signedIn() ? session.user.id : null, client_version: CLIENT_VERSION }).then(() => {}, () => {});
@@ -303,7 +320,7 @@ const Online = (() => {
     if (!configured) return;
     const { data } = await sb.auth.getSession();
     session = data.session;
-    track('session_start', { screen: innerWidth + 'x' + innerHeight, resumed: !!(G && G.day > 1) });
+    track('session_start', Object.assign({ screen: innerWidth + 'x' + innerHeight, resumed: !!(G && G.day > 1) }, visitSource()));
     await loadProfile(); renderChip();
     if (signedIn()) { const n = await flushPending(); if (n) toast(`${n} saved result${n===1?'':'s'} uploaded`); }
     sb.auth.onAuthStateChange(async (event, s) => {
