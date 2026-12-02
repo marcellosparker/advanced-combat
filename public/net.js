@@ -111,7 +111,7 @@ const Net = (() => {
     } else {
       await refreshMine();
       const m = mine.find(x => x.id === row.id);
-      if (m && m.status === 'active' && m.turn === m.me) toast(`Your turn vs ${esc(m.opponent || 'opponent')} · open Play online`, true);
+      if (m && m.status === 'active' && m.turn === m.me) toast(`Your turn vs ${esc(m.opponent || 'opponent')} · open New game vs Invite`, true);
       if (m && m.status === 'active' && row.version === 1) toast(`${esc(m.opponent || 'Someone')} joined your game`, true);
     }
   }
@@ -143,14 +143,14 @@ const Net = (() => {
   // ---------- lobby ----------
   function needSignIn(after){
     pendingJoin = after || null;
-    modal(`<h2>Play online</h2><p>Online games are saved to your account, so you can take your turn from any device.</p><div class="row"><button class="pri" id="nSign">Sign in or create account</button></div><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll');
+    modal(`<h2>New game vs Invite</h2><p>Online games are saved to your account, so you can take your turn from any device.</p><div class="row"><button class="pri" id="nSign">Sign in or create account</button></div><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll');
     $('nSign').onclick = () => Online.openAccount();
     $('mBack').onclick = openMenu;
   }
   async function openLobby(){
-    if (!sb()) { modal(`<h2>Play online</h2><p>Online play is not available right now.</p><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll'); $('mBack').onclick = openMenu; return; }
+    if (!sb()) { modal(`<h2>New game vs Invite</h2><p>Online play is not available right now.</p><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll'); $('mBack').onclick = openMenu; return; }
     if (!Online.userId()) return needSignIn();
-    modal(`<h2>Play online</h2><p class="optnote">Invite a friend with a link. Take your turns whenever you like; when you’re both here it’s live.</p>
+    modal(`<h2>New game vs Invite</h2><p class="optnote">Invite a friend with a link. Take your turns whenever you like; when you’re both here it’s live.</p>
       <div class="row"><button class="pri" id="nNew">New online game</button></div>
       <div class="njoin"><input id="nCode" placeholder="Invite code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="nJoin">Join</button></div>
       <div class="optcap"><span>Your games</span></div><div id="nList" class="nlist"><p class="optnote">Loading…</p></div>
