@@ -292,5 +292,5 @@ const Net = (() => {
     if (code && Online.configured){ urlChecked = true; try { history.replaceState(null, '', location.pathname); } catch(e){} needSignIn(code.toUpperCase()); }
   }, 2500);
 
-  return { openLobby, create, submit, saveLocal, panelFor, onAuth, confirmResign, isOnline };
+  return { openLobby, create, submit, saveLocal, panelFor, onAuth, confirmResign, isOnline, handleJoin };
 })();
