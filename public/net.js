@@ -10,7 +10,11 @@ const Net = (() => {
   const sb = () => (typeof Online !== 'undefined' && Online.configured ? Online.client() : null);
   const LOCAL = id => 'advcombat.online.' + id;          // my in-progress turn, so a reload doesn't lose moves
   const LOCAL_FIELDS = ['me', 'matchId', 'version', 'status', 'opp', 'code', 'resultAt', 'tracked', 'trackedEnd', 'sending'];
-  let channel = null, mine = [], pollTimer = 0, pendingJoin = null;
+  let channel = null, mine = [], pollTimer = 0;
+  // what to pick up after the player signs in (kept for 30 minutes so it survives confirming an email in another tab)
+  const PEND = 'advcombat.netPending';
+  const setPending = v => { try { v ? localStorage.setItem(PEND, JSON.stringify(Object.assign({ at: Date.now() }, v))) : localStorage.removeItem(PEND); } catch(e){} };
+  const takePending = () => { try { const v = JSON.parse(localStorage.getItem(PEND) || 'null'); localStorage.removeItem(PEND); return v && Date.now() - v.at < 30 * 60 * 1000 ? v : null; } catch(e){ return null; } };
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const inviteUrl = code => `${location.origin}/?join=${code}`;
   const isOnline = () => G && G.mode === 'online';
@@ -141,22 +145,20 @@ const Net = (() => {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Online.userId()){ refreshMine(); if (isOnline() && G.matchId && !G.over) fetchRow(G.matchId).then(r => { if (r && r.version > G.version) onChange(r); }).catch(() => {}); } });
 
   // ---------- lobby ----------
-  function needSignIn(after){
-    pendingJoin = after || null;
-    modal(`<h2>New game vs Invite</h2><p>Online games are saved to your account, so you can take your turn from any device.</p><div class="row"><button class="pri" id="nSign">Sign in or create account</button></div><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll');
+  function needSignIn(code){
+    setPending(code ? { join: code } : { lobby: 1 });
+    modal(`<h2>New game vs Invite</h2><p>${code ? 'Sign in to accept this invite.' : 'Sign in to play a friend online.'} Online games are saved to your account, so you can take your turn from any device.</p><div class="row"><button class="pri" id="nSign">Sign in or create account</button></div><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll');
     $('nSign').onclick = () => Online.openAccount();
-    $('mBack').onclick = openMenu;
+    $('mBack').onclick = () => { setPending(null); openMenu(); };
   }
   async function openLobby(){
     if (!sb()) { modal(`<h2>New game vs Invite</h2><p>Online play is not available right now.</p><div class="row"><button id="mBack">Back</button></div>`, false, 'scroll'); $('mBack').onclick = openMenu; return; }
     if (!Online.userId()) return needSignIn();
-    modal(`<h2>New game vs Invite</h2><p class="optnote">Invite a friend with a link. Take your turns whenever you like; when you’re both here it’s live.</p>
-      <div class="row"><button class="pri" id="nNew">New online game</button></div>
-      <div class="njoin"><input id="nCode" placeholder="Invite code" maxlength="6" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="nJoin">Join</button></div>
+    modal(`<h2>New game vs Invite</h2><p class="optnote">Pick a map and commander, then send your friend the invite link. Take your turns whenever you like; when you’re both here it’s live.</p>
+      <div class="row"><button class="pri" id="nNew">Create invite</button></div>
       <div class="optcap"><span>Your games</span></div><div id="nList" class="nlist"><p class="optnote">Loading…</p></div>
       <div class="row"><button id="mBack">Back</button></div>`, false, 'scroll left');
     $('nNew').onclick = () => pickMap('online');
-    $('nJoin').onclick = () => { const c = $('nCode').value.trim().toUpperCase(); if (c.length === 6) handleJoin(c); else $('nCode').focus(); };
     $('mBack').onclick = openMenu;
     await refreshMine();
     renderList();
@@ -164,15 +166,15 @@ const Net = (() => {
   const MAPN = id => (MAPS[id] || MAPS.classic).name;
   function renderList(){
     const el = $('nList'); if (!el) return;
-    if (!mine.length){ el.innerHTML = '<p class="optnote">No online games yet. Start one and send the link to a friend.</p>'; return; }
+    if (!mine.length){ el.innerHTML = '<p class="optnote">No online games yet. Create an invite and send the link to a friend.</p>'; return; }
     el.innerHTML = mine.map(m => {
       const opp = m.opponent ? esc(m.opponent) : 'Waiting for opponent';
       let state, cls;
-      if (m.status === 'waiting'){ state = `Invite code <b>${esc(m.code)}</b>`; cls = 'wait'; }
+      if (m.status === 'waiting'){ state = 'Invite sent'; cls = 'wait'; }
       else if (m.status === 'active'){ state = m.turn === m.me ? 'Your turn' : 'Their turn'; cls = m.turn === m.me ? 'go' : 'wait'; }
       else { const won = m.winner === m.me; state = (won ? 'Won' : 'Lost') + (m.win_by === 'resign' ? ' · resigned' : ''); cls = won ? 'won' : 'lost'; }
       const myCo = m.co && m.co[m.me], name = myCo && COS[myCo] ? COS[myCo].n : '';
-      return `<button class="nrow" data-id="${m.id}"><span class="nmain"><b>${m.status === 'waiting' ? opp : 'vs ' + opp}</b><small>${esc(MAPN(m.map))} · Day ${m.day}${name ? ' · ' + esc(name) : ''}</small></span><span class="nstate ${cls}">${state}</span></button>`;
+      return `<button class="nrow" data-id="${m.id}"><span class="nmain"><b>${m.status === 'waiting' ? 'Waiting for your friend' : 'vs ' + opp}</b><small>${esc(MAPN(m.map))} · Day ${m.day}${name ? ' · ' + esc(name) : ''}</small></span><span class="nstate ${cls}">${state}</span></button>`;
     }).join('');
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openMatch(b.dataset.id));
   }
@@ -204,11 +206,11 @@ const Net = (() => {
   }
   function showInvite(){
     const url = inviteUrl(G.code);
-    modal(`<h2>Invite a friend</h2><p>Send this link. Whoever opens it plays <b>Azure</b>; you play <b>Crimson</b> and move first once they join.</p>
-      <div class="ninvite"><input id="nUrl" readonly value="${esc(url)}"><button id="nCopy">Copy</button></div>
-      <p class="optnote">Invite code <b>${esc(G.code)}</b>. You’ll get a notification here when they join.</p>
-      <div class="row">${navigator.share ? '<button class="pri" id="nShare">Share link</button>' : ''}<button id="mClose">Done</button></div>`, false, 'scroll');
-    $('nCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch(e){ $('nUrl').select(); } };
+    modal(`<h2>Invite a friend</h2><p>Send your friend this link. When they open it they’ll play <b>Azure</b>. You play <b>Crimson</b> and move first once they join.</p>
+      <div class="row">${navigator.share ? '<button class="pri" id="nShare">Share invite link</button>' : ''}<button ${navigator.share ? '' : 'class="pri" '}id="nCopy">Copy link</button></div>
+      <p class="optnote">We’ll let you know here when they join. You can find this game later under New game vs Invite.</p>
+      <div class="row"><button id="mClose">Done</button></div>`, false, 'scroll');
+    $('nCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Invite link copied'); } catch(e){ prompt('Copy this link', url); } };
     if ($('nShare')) $('nShare').onclick = () => navigator.share({ title: 'Battlemax', text: 'Battle me in Battlemax! Join my game:', url }).catch(() => {});
     $('mClose').onclick = closeModal;
   }
@@ -258,7 +260,7 @@ const Net = (() => {
   function panelFor(){
     if (!isOnline() || G.over) return null;
     const opp = esc(G.opp || 'your opponent');
-    if (G.status === 'waiting') return { html: `Waiting for someone to join. Invite code <b>${esc(G.code)}</b>.`, btns: [{ l: 'Invite link', c: 'pri', f: showInvite }, { l: 'Games', f: openLobby }] };
+    if (G.status === 'waiting') return { html: 'Waiting for your friend to open the invite link. You’ll move first once they join.', btns: [{ l: 'Send invite', c: 'pri', f: showInvite }, { l: 'Games', f: openLobby }] };
     if (G.sending) return { html: 'Sending your turn…', btns: [] };
     if (G.turn !== G.me) return { html: `<b>${opp}</b> is taking their turn as ${sideTag(G.turn)}. You can close this. Their moves show up the moment they end their turn.`, btns: [{ l: 'Games', f: openLobby }, { l: 'Resign', f: confirmResign }] };
     return null;
@@ -268,7 +270,10 @@ const Net = (() => {
   function onAuth(){
     if (Online.userId()){
       refreshMine(); listen(); startPolling();
-      if (pendingJoin){ const c = pendingJoin; pendingJoin = null; handleJoin(c); }
+      const p = takePending();
+      // let the sign-in panel close first, then carry on where the player left off
+      if (p && p.join) setTimeout(() => handleJoin(p.join), 350);
+      else if (p && p.lobby) setTimeout(() => openLobby(), 350);
       else checkUrl();
     } else { stopListening(); mine = []; updateTitle(); }
   }

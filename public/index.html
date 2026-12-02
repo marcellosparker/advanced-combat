@@ -483,6 +483,7 @@ header .logoimg{margin:-6px 0 !important}
 .nrow .nmain small{font-family:system-ui,sans-serif;font-size:13px;color:#6b4a2a}
 .nrow .nstate{flex:none;font:700 12px system-ui,sans-serif;padding:4px 9px;border-radius:99px;background:#e6cf9c;color:#5a3a1c;white-space:nowrap}
 .nrow .nstate.go{background:#7a1f12;color:#fff4dc}.nrow .nstate.won{background:#3f7a2c;color:#fff}.nrow .nstate.lost{background:#7a5a36;color:#fff}
+.av.avwait{display:flex;align-items:center;justify-content:center;color:#fff4dc;font:400 30px var(--disp)}
 </style>
 </head>
 <body>
@@ -1457,13 +1458,17 @@ function renderCoBar(){
   let h = '';
   for (const s of ['red','blue']){
     const c = coOf(s);
+    if (G.mode === 'online' && G.status === 'waiting' && s !== G.me){   // opponent hasn't joined yet
+      h += `<div class="co waitco" data-s="${s}"><span class="av avwait" style="width:56px;height:56px;background:radial-gradient(circle at 50% 35%, ${SIDES[s].c}55, ${SIDES[s].d}aa)">?</span><div class="col"><div class="top"><span class="nm">Waiting</span><span class="tg">Invite sent</span></div>${meterHTML(s)}</div></div>`;
+      continue;
+    }
     h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 56)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
   }
   const t = G.turn;
   const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><img class="gshield" src="/shield-${t}.webp" alt="${SIDES[t].n}">${G.funds[t].toLocaleString()} G</span></div>`;
   const parts = h.split('</div><div class="co ');
   $('coBar').innerHTML = parts.length === 2 ? parts[0] + '</div>' + mid + '<div class="co ' + parts[1] : h + mid;
-  $('coBar').querySelectorAll('.co').forEach(el => el.onclick = () => coInfo(el.dataset.s));
+  $('coBar').querySelectorAll('.co:not(.waitco)').forEach(el => el.onclick = () => coInfo(el.dataset.s));
 }
 function refresh(){
   const s = G.turn;
