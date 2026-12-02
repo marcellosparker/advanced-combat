@@ -1490,7 +1490,7 @@ function updatePanel(){
 }
 function updatePanelInner(){
   if (!G) return;
-  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
+  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'Results', c:'pri', f:() => { const lr = lastResult(); showVictory(lr && lr.at === G.resultAt ? lr : resultData(), true); }}, {l:'New game', f:openMenu}]); return; }
   if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
   const endBtn = {l:'End turn', c:'pri', f:confirmEnd};
   if (ui.mode === 'idle'){
@@ -2577,18 +2577,31 @@ function playPower(s, k){
 
 // ---------- VICTORY SCENE ----------
 let vicShownFor = null;
-function rankFor(w, l){
-  const a = stat(w), b = stat(l);
+// A finished game is kept as a small snapshot so its results can be reopened (and shared) after leaving the screen.
+const LAST_KEY = 'advcombat.lastResult';
+function resultData(){
+  const w = G.over, l = other(w);
+  return { w, l, mode: G.mode, diff: G.diff || null, map: G.map || 'classic', day: G.day, winBy: G.winBy || 'hq', co: {...G.co},
+    stats: {[w]: {...stat(w)}, [l]: {...stat(l)}}, uses: {...G.uses}, props: {[w]: propsOf(w), [l]: propsOf(l)}, at: Date.now() };
+}
+function lastResult(){ try { return JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch(e){ return null; } }
+function rankForR(R){
+  const a = R.stats[R.w];
   const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
-  const speed = clamp(100 - (G.day - 6) * 6);
+  const speed = clamp(100 - (R.day - 6) * 6);
   const power = clamp(a.destroyed ? 20 + a.destroyed / Math.max(1, a.lost) * 40 : 30);
   const tech = clamp(100 - a.lost / Math.max(1, a.built + 2) * 100);
   const score = Math.round((speed + power + tech) / 3);
   const letter = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 45 ? 'C' : 'D';
   return {speed, power, tech, score, letter};
 }
-function statsHTML(w, l){
-  const a = stat(w), b = stat(l), r = rankFor(w, l);
+function rankFor(w, l){ return rankForR({w, l, day: G.day, stats: {[w]: stat(w), [l]: stat(l)}}); }
+const coName = id => (COS[id] || {}).n || id;
+function resultTitle(R){
+  return R.mode === 'ai' ? (R.w === 'red' ? 'Victory!' : 'Defeat') : `${SIDES[R.w].n} wins!`;
+}
+function statsHTML(R){
+  const w = R.w, l = R.l, a = R.stats[w], b = R.stats[l], r = rankForR(R);
   const g = v => Math.round(v).toLocaleString() + ' G';
   const rows = [
     ['Units built', a.built, b.built],
@@ -2599,39 +2612,115 @@ function statsHTML(w, l){
     ['Income earned', g(a.earned), g(b.earned)],
     ['Spent on units', g(a.spent), g(b.spent)],
     ['Spent on repairs', g(a.repairs), g(b.repairs)],
-    ['Powers used', G.uses[w], G.uses[l]],
-    ['Properties held', propsOf(w), propsOf(l)]
+    ['Powers used', R.uses[w], R.uses[l]],
+    ['Properties held', R.props[w], R.props[l]]
   ];
-  const how = G.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
-  let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coOf(w).n} ${how} on day ${G.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
+  const how = R.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
+  let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coName(R.co[w])} ${how} on day ${R.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
   h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${sideTag(w)}</span><span style="color:${SIDES[l].c}">${sideTag(l)}</span>`;
   for (const [k, x, y] of rows) h += `<span>${k}</span><span>${x}</span><span>${y}</span>`;
   return h + '</div>';
 }
-function showVictory(){
-  const w = G.over, l = other(w), el = $('vic');
-  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
-  SND.stopMusic(true); SND.play(G.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3);
+function showVictory(R, again){
+  R = R || resultData();
+  const w = R.w, l = R.l, el = $('vic');
+  const title = R.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
+  if (!again){ SND.stopMusic(true); SND.play(R.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3); }
   let conf = '';
-  if (settings.anim) for (let i=0;i<46;i++){
+  if (settings.anim && !again) for (let i=0;i<46;i++){
     const col = ['#f2b93b', SIDES[w].c, '#ffffff', '#7fe08a', SIDES[w].d][i%5];
     conf += `<i style="left:${Math.random()*100}%;background:${col};animation-delay:${(Math.random()*2.2).toFixed(2)}s;animation-duration:${(2.4+Math.random()*2).toFixed(2)}s;transform:rotate(${Math.random()*360}deg)"></i>`;
   }
-  el.className = 'fx' + (settings.anim ? '' : ' still');
+  el.className = 'fx' + (settings.anim && !again ? '' : ' still');
   el.style.setProperty('--sc', SIDES[w].c);
+  const live = G && G.over && G.gid && R.at === (G.resultAt || 0);
   el.innerHTML = `<div class="rays"></div><div class="confetti">${conf}</div>
     <div class="vcard">
       <div class="vtitle" style="color:${SIDES[w].c}">${title}</div>
       <div class="vstage">
-        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${sideTag(w)}</small></div></div>
-        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${sideTag(l)}</small></div></div>
+        <div class="vwin">${avatarSVG(R.co[w], w, 'win')}<div class="vname">${coName(R.co[w])}<small>${sideTag(w)}</small></div></div>
+        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(R.co[l], l, 'lose')}<div class="vname">${coName(R.co[l])}<small>${sideTag(l)}</small></div></div>
       </div>
-      ${statsHTML(w, l)}
+      ${statsHTML(R)}
       <div class="vsave" id="vSave"></div>
-      <div class="row"><button class="pri" id="vNew">New game</button><button id="vMap">View map</button></div>${tipLink('tiplink vic')}
+      <div class="row"><button class="pri" id="vNew">New game</button><button id="vShare">Share</button><button id="vMap">${live ? 'View map' : 'Close'}</button></div>${tipLink('tiplink vic')}
     </div>`;
   $('vNew').onclick = () => { el.className = 'fx hide'; openMenu(); };
   $('vMap').onclick = () => { el.className = 'fx hide'; };
+  $('vShare').onclick = () => shareResult(R);
+  if (again && live && typeof Online !== 'undefined') Online.onGameOver();   // re-shows the save/sign-in line
+}
+
+// ---------- SHARE A RESULT ----------
+const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const portraitSrc = (id, mood) => `/portraits/${id}-${mood}.webp${id === 'ash' ? '?v=2' : ''}`;
+function shareText(R){
+  const r = rankForR(R), you = R.mode === 'ai' ? 'red' : R.w;
+  const head = R.mode === 'ai'
+    ? (R.w === 'red' ? `I beat the ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI` : `The ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI beat me`)
+    : `${SIDES[R.w].n} won`;
+  const how = R.winBy === 'hq' ? 'took the HQ' : 'wiped out every unit';
+  return `${head} in Battlemax! ${coName(R.co[R.w])} ${how} on day ${R.day} of ${(MAPS[R.map] || MAPS.classic).name}` + (R.mode !== 'ai' || R.w === 'red' ? ` · Rank ${r.letter} (${r.score} pts)` : '') + '. Play free:';
+}
+async function shareCard(R){
+  const Wd = 1200, Ht = 630, c = document.createElement('canvas'); c.width = Wd; c.height = Ht;
+  const x = c.getContext('2d'), r = rankForR(R);
+  const [bg, logo, pw, pl, sw, sl] = await Promise.all([loadImg('/bg/castle.webp'), loadImg('/logo.webp'), loadImg(portraitSrc(R.co[R.w], 'win')), loadImg(portraitSrc(R.co[R.l], 'lose')), loadImg(`/shield-${R.w}.webp`), loadImg(`/shield-${R.l}.webp`)]);
+  if (bg){ const s2 = Math.max(Wd / bg.width, Ht / bg.height); x.drawImage(bg, (Wd - bg.width * s2) / 2, (Ht - bg.height * s2) / 2, bg.width * s2, bg.height * s2); } else { x.fillStyle = '#2a180a'; x.fillRect(0, 0, Wd, Ht); }
+  const gr = x.createLinearGradient(0, 0, 0, Ht); gr.addColorStop(0, 'rgba(20,10,4,.55)'); gr.addColorStop(.5, 'rgba(20,10,4,.78)'); gr.addColorStop(1, 'rgba(20,10,4,.9)');
+  x.fillStyle = gr; x.fillRect(0, 0, Wd, Ht);
+  if (logo){ const h = 96, w = logo.width * h / logo.height; x.drawImage(logo, (Wd - w) / 2, 18, w, h); }
+  const F = (w, sz) => `${w} ${sz}px ${getComputedStyle(document.body).getPropertyValue('--crest') || 'Georgia, serif'}`;
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  const title = resultTitle(R).toUpperCase(), col = SIDES[R.w].c;
+  x.font = F(900, 74); x.lineWidth = 10; x.strokeStyle = '#2a180a'; x.strokeText(title, Wd / 2, 168); x.fillStyle = col === '#2f74d0' ? '#6fa8ff' : '#ff6a55'; x.fillText(title, Wd / 2, 168);
+  // portraits
+  const ring = (img, cx, cy, rad, side, dim) => {
+    x.save(); x.beginPath(); x.arc(cx, cy, rad + 7, 0, 7); x.fillStyle = '#2a180a'; x.fill();
+    x.beginPath(); x.arc(cx, cy, rad + 4, 0, 7); x.fillStyle = SIDES[side].c; x.fill();
+    x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fillStyle = '#e8d2a0'; x.fill(); x.clip();
+    if (img) { if (dim) x.filter = 'grayscale(.6) brightness(.8)'; x.drawImage(img, cx - rad, cy - rad, rad * 2, rad * 2); }
+    x.restore();
+  };
+  ring(pw, 250, 360, 112, R.w, false); ring(pl, 950, 360, 112, R.l, true);
+  const nameAt = (id, side, shield, cx) => {
+    x.font = F(900, 34); x.fillStyle = '#fbe6b4'; x.fillText(coName(id), cx, 512);
+    x.font = '600 22px system-ui, sans-serif'; x.fillStyle = '#d9b98a';
+    const t = SIDES[side].n.toUpperCase(); const tw = x.measureText(t).width;
+    if (shield) x.drawImage(shield, cx - tw / 2 - 30, 532, 22, 26);
+    x.fillText(t, cx + 12, 546);
+  };
+  nameAt(R.co[R.w], R.w, sw, 250); nameAt(R.co[R.l], R.l, sl, 950);
+  x.font = F(900, 30); x.fillStyle = '#d9b98a'; x.fillText('VS', Wd / 2, 250);
+  // rank badge + facts
+  const rcol = {S:'#f2c44b', A:'#7fe08a', B:'#6fa8ff', C:'#e0a0ff', D:'#c9a26a'}[r.letter];
+  x.beginPath(); x.arc(Wd / 2, 350, 62, 0, 7); x.fillStyle = '#2a180a'; x.fill(); x.lineWidth = 6; x.strokeStyle = rcol; x.stroke();
+  x.font = F(900, 72); x.fillStyle = rcol; x.fillText(r.letter, Wd / 2, 356);
+  x.font = '700 24px system-ui, sans-serif'; x.fillStyle = '#fbe6b4'; x.fillText(`${r.score} pts`, Wd / 2, 440);
+  const a = R.stats[R.w];
+  x.font = '500 22px system-ui, sans-serif'; x.fillStyle = '#e8d2a0';
+  x.fillText(`Day ${R.day} · ${(MAPS[R.map] || MAPS.classic).name}${R.mode === 'ai' ? ' · ' + (DIFF[R.diff || 'normal'] || DIFF.normal).n + ' AI' : ' · Pass & play'}`, Wd / 2, 478);
+  x.fillText(`${a.destroyed} destroyed · ${a.lost} lost · ${R.props[R.w]} properties`, Wd / 2, 508);
+  x.font = '700 26px system-ui, sans-serif'; x.fillStyle = '#f2c44b'; x.fillText('Play free at battlemax.app', Wd / 2, 598);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function shareResult(R){
+  const btn = $('vShare'); if (btn){ btn.disabled = true; btn.textContent = 'Preparing…'; }
+  const url = 'https://battlemax.app/?ref=share', text = shareText(R);
+  try {
+    const blob = await shareCard(R);
+    const file = blob ? new File([blob], 'battlemax-result.png', {type:'image/png'}) : null;
+    if (typeof Online !== 'undefined') Online.track('result_share', {map: R.map, mode: R.mode, diff: R.diff, won: R.mode === 'ai' ? R.w === 'red' : null});
+    if (file && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], text: text + ' ' + url});
+    } else if (navigator.share){
+      await navigator.share({title:'Battlemax', text, url});
+    } else {
+      if (blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'battlemax-result.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+      try { await navigator.clipboard.writeText(text + ' ' + url); toast('Image saved · text copied'); } catch(e){ toast('Image saved'); }
+    }
+  } catch(e){ /* share sheet dismissed */ }
+  if (btn){ btn.disabled = false; btn.textContent = 'Share'; }
 }
 
 $('pwr').addEventListener('click', () => { if (fxSkip) fxSkip(); });
@@ -2732,7 +2821,8 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music'); toggle('mTips', 'tips');
   $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = undefined; coach(); });
@@ -2812,7 +2902,9 @@ function gameOver(){
   if (!G.over || vicShownFor === G) return;
   vicShownFor = G;
   closeModal();
-  showVictory();
+  const R = resultData(); G.resultAt = R.at;
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(R)); } catch(e){}
+  showVictory(R);
   clearSave();
   if (typeof Online !== 'undefined') Online.onGameOver();
 }
