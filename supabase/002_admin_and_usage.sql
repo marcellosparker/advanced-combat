@@ -39,3 +39,5 @@ alter table public.events add constraint events_kind_check check (kind = any (ar
 
 -- Online multiplayer: public.matches + create_match / match_preview / join_match / submit_turn / resign_match / my_matches
 -- (applied as migration "online_matches"; see the live database for the function bodies).
+
+-- admin_invites(days_back): online (VS Invite) game funnel — created / accepted / finished + live counts (body in live DB).
