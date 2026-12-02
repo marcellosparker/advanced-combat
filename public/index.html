@@ -469,6 +469,20 @@ header .logoimg{margin:-6px 0 !important}
 #coach button{min-height:0;padding:6px 10px;font-size:13px}
 #coach .coff{background:none;border:0;box-shadow:none;color:#7a5a36;text-decoration:underline;padding:2px 4px}
 @keyframes coachIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#menuBtn.ping::after{content:"";position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#e0523f;box-shadow:0 0 0 2px #2a180a}
+#menuBtn{position:relative}
+.card.scroll button.net{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1}
+.card.scroll button.net small{font-family:system-ui,-apple-system,sans-serif;font-size:12px;opacity:.85}
+.njoin,.ninvite{display:flex;gap:8px;margin:10px 0}
+.njoin input,.ninvite input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:2px solid #8a5a2c;background:#fff8e6;color:#3a2208;font:600 16px system-ui,sans-serif;letter-spacing:.08em}
+.ninvite input{letter-spacing:0;font-size:14px}
+.nlist{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.card.scroll button.nrow{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;padding:10px 12px;margin:0}
+.nrow .nmain{display:flex;flex-direction:column;min-width:0}
+.nrow .nmain b{font-family:var(--crest);font-weight:900;font-size:16px;color:#3a2208}
+.nrow .nmain small{font-family:system-ui,sans-serif;font-size:13px;color:#6b4a2a}
+.nrow .nstate{flex:none;font:700 12px system-ui,sans-serif;padding:4px 9px;border-radius:99px;background:#e6cf9c;color:#5a3a1c;white-space:nowrap}
+.nrow .nstate.go{background:#7a1f12;color:#fff4dc}.nrow .nstate.won{background:#3f7a2c;color:#fff}.nrow .nstate.lost{background:#7a5a36;color:#fff}
 </style>
 </head>
 <body>
@@ -655,7 +669,7 @@ const DIFF = {
   hard:   {n:'Hard',   d:'The full AI, and it earns 20% more gold.', power:true, noise:0, builds:99, income:1.2}
 };
 const aiDiff = () => DIFF[(G && G.diff) || 'normal'] || DIFF.normal;
-const viewer = () => G.mode === 'ai' ? 'red' : G.turn;
+const viewer = () => G.mode === 'ai' ? 'red' : G.mode === 'online' ? G.me : G.turn;
 const mdist = (ax,ay,bx,by) => Math.abs(ax-bx) + Math.abs(ay-by);
 
 // CO-aware stats
@@ -905,6 +919,7 @@ function startTurn(first){
   SND.play('horn', 0, isAI(s));
   if (isAI(s)) { toast(`Day ${G.day} · ${sideTag(s)} (AI)`, false, true); runAI(); }
   else if (G.mode === 'hot' && !first) passScreen();
+  else if (G.mode === 'online'){ if (!first && s !== G.me && typeof Net !== 'undefined') Net.submit(); }
   else toast(`Day ${G.day} · ${sideTag(s)}`, false, true);
 }
 function endTurn(){
@@ -1490,6 +1505,8 @@ function updatePanel(){
 }
 function updatePanelInner(){
   if (!G) return;
+  const np = typeof Net !== 'undefined' ? Net.panelFor() : null;
+  if (np){ setPanel(np.html, np.btns); return; }
   if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'Results', c:'pri', f:() => { const lr = lastResult(); showVictory(lr && lr.at === G.resultAt ? lr : resultData(), true); }}, {l:'New game', f:openMenu}]); return; }
   if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
   const endBtn = {l:'End turn', c:'pri', f:confirmEnd};
@@ -1622,6 +1639,7 @@ async function commit(fn){
 }
 function onTap(x, y){
   if (!G || busy || G.over || isAI(G.turn)) return;
+  if (G.mode === 'online' && (G.turn !== G.me || G.status !== 'active' || G.sending)) return;
   let u = unitAt(x,y); const t = tile(x,y);
   if (u && !canSee(VIEW, u)) u = null;
   ui.cursor = [x,y];
@@ -2581,7 +2599,7 @@ let vicShownFor = null;
 const LAST_KEY = 'advcombat.lastResult';
 function resultData(){
   const w = G.over, l = other(w);
-  return { w, l, mode: G.mode, diff: G.diff || null, map: G.map || 'classic', day: G.day, winBy: G.winBy || 'hq', co: {...G.co},
+  return { w, l, me: G.mode === 'online' ? G.me : G.mode === 'ai' ? 'red' : null, opp: G.opp || null, mode: G.mode, diff: G.diff || null, map: G.map || 'classic', day: G.day, winBy: G.winBy || 'hq', co: {...G.co},
     stats: {[w]: {...stat(w)}, [l]: {...stat(l)}}, uses: {...G.uses}, props: {[w]: propsOf(w), [l]: propsOf(l)}, at: Date.now() };
 }
 function lastResult(){ try { return JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch(e){ return null; } }
@@ -2598,7 +2616,7 @@ function rankForR(R){
 function rankFor(w, l){ return rankForR({w, l, day: G.day, stats: {[w]: stat(w), [l]: stat(l)}}); }
 const coName = id => (COS[id] || {}).n || id;
 function resultTitle(R){
-  return R.mode === 'ai' ? (R.w === 'red' ? 'Victory!' : 'Defeat') : `${SIDES[R.w].n} wins!`;
+  return R.me ? (R.w === R.me ? 'Victory!' : 'Defeat') : `${SIDES[R.w].n} wins!`;
 }
 function statsHTML(R){
   const w = R.w, l = R.l, a = R.stats[w], b = R.stats[l], r = rankForR(R);
@@ -2615,7 +2633,7 @@ function statsHTML(R){
     ['Powers used', R.uses[w], R.uses[l]],
     ['Properties held', R.props[w], R.props[l]]
   ];
-  const how = R.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
+  const how = R.winBy === 'hq' ? 'captured the HQ' : R.winBy === 'resign' ? 'won when the enemy resigned' : 'routed every enemy unit';
   let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coName(R.co[w])} ${how} on day ${R.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
   h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${sideTag(w)}</span><span style="color:${SIDES[l].c}">${sideTag(l)}</span>`;
   for (const [k, x, y] of rows) h += `<span>${k}</span><span>${x}</span><span>${y}</span>`;
@@ -2624,8 +2642,8 @@ function statsHTML(R){
 function showVictory(R, again){
   R = R || resultData();
   const w = R.w, l = R.l, el = $('vic');
-  const title = R.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
-  if (!again){ SND.stopMusic(true); SND.play(R.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3); }
+  const title = R.me ? (w === R.me ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
+  if (!again){ SND.stopMusic(true); SND.play(R.me && w !== R.me ? 'defeat' : 'victory', .3); }
   let conf = '';
   if (settings.anim && !again) for (let i=0;i<46;i++){
     const col = ['#f2b93b', SIDES[w].c, '#ffffff', '#7fe08a', SIDES[w].d][i%5];
@@ -2658,9 +2676,10 @@ function shareText(R){
   const r = rankForR(R), you = R.mode === 'ai' ? 'red' : R.w;
   const head = R.mode === 'ai'
     ? (R.w === 'red' ? `I beat the ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI` : `The ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI beat me`)
+    : R.mode === 'online' ? (R.w === R.me ? `I beat ${R.opp || 'my opponent'} online` : `${R.opp || 'My opponent'} beat me online`)
     : `${SIDES[R.w].n} won`;
-  const how = R.winBy === 'hq' ? 'took the HQ' : 'wiped out every unit';
-  return `${head} in Battlemax! ${coName(R.co[R.w])} ${how} on day ${R.day} of ${(MAPS[R.map] || MAPS.classic).name}` + (R.mode !== 'ai' || R.w === 'red' ? ` · Rank ${r.letter} (${r.score} pts)` : '') + '. Play free:';
+  const how = R.winBy === 'hq' ? 'took the HQ' : R.winBy === 'resign' ? 'won by resignation' : 'wiped out every unit';
+  return `${head} in Battlemax! ${coName(R.co[R.w])} ${how} on day ${R.day} of ${(MAPS[R.map] || MAPS.classic).name}` + (!R.me || R.w === R.me ? ` · Rank ${r.letter} (${r.score} pts)` : '') + '. Play free:';
 }
 // The share image mirrors the victory screen: title, both commanders, rank line and the full stats table.
 async function shareCard(R){
@@ -2678,7 +2697,7 @@ async function shareCard(R){
   if (logo){ const h = 92, lw = logo.width * h / logo.height; x.drawImage(logo, (Wd - lw) / 2, 22, lw, h); }
   // title
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  const title = (R.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`);
+  const title = (R.me ? (w === R.me ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`);
   x.font = `italic 400 104px ${DISP}`; x.lineJoin = 'round';
   x.lineWidth = 14; x.strokeStyle = '#2a180a'; x.strokeText(title, Wd / 2, 222);
   x.fillStyle = SIDES[w].c; x.fillText(title, Wd / 2, 222);
@@ -2700,7 +2719,7 @@ async function shareCard(R){
   x.fillStyle = rg; x.beginPath(); x.roundRect(84, 719, 80, 80, 16); x.fill();
   x.font = `italic 400 58px ${DISP}`; x.fillStyle = '#1b1b1b'; x.fillText(r.letter, 124, 780);
   x.textAlign = 'left';
-  const how = R.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
+  const how = R.winBy === 'hq' ? 'captured the HQ' : R.winBy === 'resign' ? 'won when the enemy resigned' : 'routed every enemy unit';
   x.font = `800 32px ${UI}`; x.fillStyle = '#ffffff'; x.fillText(`${coName(R.co[w])} ${how} on day ${R.day}`, 190, 752);
   x.font = `500 26px ${UI}`; x.fillStyle = '#e9cf96'; x.fillText(`Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts`, 190, 792);
   // stats table
@@ -2724,7 +2743,7 @@ async function shareCard(R){
   // footer
   x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   x.font = `500 28px ${UI}`; x.fillStyle = '#e9cf96';
-  x.fillText(`${(MAPS[R.map] || MAPS.classic).name} · ${R.mode === 'ai' ? (DIFF[R.diff || 'normal'] || DIFF.normal).n + ' AI' : 'Pass & play'}`, Wd / 2, 1420);
+  x.fillText(`${(MAPS[R.map] || MAPS.classic).name} · ${R.mode === 'ai' ? (DIFF[R.diff || 'normal'] || DIFF.normal).n + ' AI' : R.mode === 'online' ? 'Online' + (R.opp ? ' vs ' + R.opp : '') : 'Pass & play'}`, Wd / 2, 1420);
   x.font = `400 42px ${DISP}`; x.fillStyle = '#f2b93b'; x.fillText('Play free at battlemax.app', Wd / 2, 1470);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
@@ -2840,18 +2859,21 @@ function openMenu(){
   modal(`<div class="mtitle"><img class="mlogo" src="/logo.webp" alt="Battlemax" width="900" height="335"></div><small class="msub">A TACTICS SAGA</small>
   <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
   <div class="row"><button class="pri" id="mAI" aria-label="New game vs AI">New game<br>vs AI</button><button id="mHot" aria-label="Two players, one phone">Two players<br>one phone</button></div>
+  <div class="row"><button id="mNet" class="net">Play online <small>with a friend</small></button></div>
   <div class="optcap"><span>Options</span></div>
   <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}${optBtn('mSnd', 'Sound', settings.sound)}${optBtn('mMus', 'Music', settings.music)}${optBtn('mTips', 'Tips', settings.tips)}</div>
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}${G && G.mode === 'online' && !G.over && G.status === 'active' ? '<button id="mResign">Resign</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  if ($('mResign')) $('mResign').onclick = () => Net.confirmResign();
   if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music'); toggle('mTips', 'tips');
   $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = undefined; coach(); });
   $('mSnd').addEventListener('click', () => SND.setSound(settings.sound)); $('mMus').addEventListener('click', () => SND.setMusic(settings.music));
   $('mAI').onclick = () => pickMap('ai');
+  $('mNet').onclick = () => Net.openLobby();
   $('mHot').onclick = () => pickMap('hot');
   $('mHelp').onclick = () => { if (G && !G.over) save(); location.href = '/guide'; };   // the guide page replaces the old rules dialog; the game resumes from its save
   $('mAcct').onclick = () => Online.openAccount();
@@ -2897,7 +2919,7 @@ function pickMap(mode){
     $('card').querySelectorAll('[data-diff]').forEach(o => o.setAttribute('aria-checked', String(o === b)));
     $('diffNote').textContent = DIFF[settings.diff].d;
   });
-  $('mBack').onclick = openMenu;
+  $('mBack').onclick = mode === 'online' ? () => Net.openLobby() : openMenu;
 }
 function pickCOs(mode, mapId){
   const picks = {};
@@ -2913,6 +2935,7 @@ function pickCOs(mode, mapId){
   const start = () => { trackLeave('game_abandon'); closeModal(); clearSave(); newGame(mode, settings.luck, settings.fog, picks, mapId); G.tracked = true; resize();
     if (typeof Online !== 'undefined') Online.track('game_start', { gid: G.gid, mode, diff: G.diff, co: picks, fog: !!settings.fog, luck: !!settings.luck, map: mapId || 'classic' }); };
   ask('red', () => {
+    if (mode === 'online'){ closeModal(); Net.create(mapId, picks.red); return; }
     if (mode === 'hot') ask('blue', start);
     else { const pool = Object.keys(COS).filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
   });
@@ -2929,7 +2952,8 @@ function gameOver(){
   const R = resultData(); G.resultAt = R.at;
   try { localStorage.setItem(LAST_KEY, JSON.stringify(R)); } catch(e){}
   showVictory(R);
-  clearSave();
+  if (G.mode === 'online'){ if (G.turn === G.me && typeof Net !== 'undefined') Net.submit(); }
+  else clearSave();
   if (typeof Online !== 'undefined') Online.onGameOver();
 }
 let toastTimer = 0;
@@ -2938,7 +2962,7 @@ $('menuBtn').onclick = openMenu;
 if (/[?&]tip=thanks\b/.test(location.search)){ setTimeout(() => toast('♥ Thank you for supporting Battlemax!', true), 900); try { history.replaceState(null, '', location.pathname); } catch(e){} }
 
 // ---------- SAVE ----------
-function save(){ try { G.rng = rngState; localStorage.setItem('advcombat.save2', JSON.stringify(G)); } catch(e){} }
+function save(){ if (G && G.mode === 'online'){ if (typeof Net !== 'undefined') Net.saveLocal(); return; } try { G.rng = rngState; localStorage.setItem('advcombat.save2', JSON.stringify(G)); } catch(e){} }
 function clearSave(){ try { localStorage.removeItem('advcombat.save2'); } catch(e){} }
 function load(){ try { const s = localStorage.getItem('advcombat.save2'); if (!s) return false; G = JSON.parse(s); rngState = G.rng || 1; return !G.over && !!G.co; } catch(e){ return false; } }
 
@@ -3103,5 +3127,6 @@ if (load()){
 }
 </script>
 <script src="online.js"></script>
+<script src="net.js"></script>
 </body>
 </html>
