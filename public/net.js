@@ -166,6 +166,7 @@ const Net = (() => {
   const MAPN = id => (MAPS[id] || MAPS.classic).name;
   function renderList(){
     const el = $('nList'); if (!el) return;
+    el.classList.add('nlist');
     if (!mine.length){ el.innerHTML = '<p class="optnote">No online games yet. Create an invite and send the link to a friend.</p>'; return; }
     el.innerHTML = mine.map(m => {
       const opp = m.opponent ? esc(m.opponent) : 'Waiting for opponent';
@@ -174,10 +175,32 @@ const Net = (() => {
       else if (m.status === 'active'){ state = m.turn === m.me ? 'Your turn' : 'Their turn'; cls = m.turn === m.me ? 'go' : 'wait'; }
       else { const won = m.winner === m.me; state = (won ? 'Won' : 'Lost') + (m.win_by === 'resign' ? ' · resigned' : ''); cls = won ? 'won' : 'lost'; }
       const myCo = m.co && m.co[m.me], name = myCo && COS[myCo] ? COS[myCo].n : '';
-      return `<button class="nrow" data-id="${m.id}"><span class="nmain"><b>${m.status === 'waiting' ? 'Waiting for your friend' : 'vs ' + opp}</b><small>${esc(MAPN(m.map))} · Day ${m.day}${name ? ' · ' + esc(name) : ''}</small></span><span class="nstate ${cls}">${state}</span></button>`;
+      const del = m.status === 'waiting' && m.me === 'red' ? `<button class="ndel" data-del="${m.id}" aria-label="Delete this invite" title="Delete invite">✕</button>` : '';
+      return `<div class="nitem"><button class="nrow" data-id="${m.id}"><span class="nmain"><b>${m.status === 'waiting' ? 'Open invite' : 'vs ' + opp}</b><small>${esc(MAPN(m.map))} · Day ${m.day}${name ? ' · ' + esc(name) : ''}</small></span><span class="nstate ${cls}">${state}</span></button>${del}</div>`;
     }).join('');
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openMatch(b.dataset.id));
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => deleteInvite(b.dataset.del, b));
   }
+  async function deleteInvite(id, btn){
+    const row = btn.closest('.nitem');
+    if (!btn.classList.contains('sure')){   // second tap confirms, so a stray tap can't delete
+      btn.classList.add('sure'); btn.textContent = 'Delete?';
+      setTimeout(() => { if (btn.isConnected){ btn.classList.remove('sure'); btn.textContent = '✕'; } }, 3000);
+      return;
+    }
+    btn.disabled = true;
+    try {
+      await rpc('resign_match', { p_id: id });   // for an invite nobody has joined, this cancels it
+      clearLocal(id);
+      if (row) row.remove();
+      mine = mine.filter(m => m.id !== id); updateTitle();
+      if (!mine.length) renderList();
+      if (isOnline() && G.matchId === id){ newGame('ai', settings.luck, settings.fog, {red:'vance', blue:'bruna'}); resize(); refresh(); }
+      toast('Invite deleted. The link no longer works.');
+    } catch(e){ btn.disabled = false; toast(e.message || 'Could not delete that invite', true); }
+  }
+  // fills a games list inside another screen (My games)
+  async function fillList(){ await refreshMine(); renderList(); }
   async function openMatch(id){
     try {
       const row = await fetchRow(id);
@@ -292,5 +315,5 @@ const Net = (() => {
     if (code && Online.configured){ urlChecked = true; try { history.replaceState(null, '', location.pathname); } catch(e){} needSignIn(code.toUpperCase()); }
   }, 2500);
 
-  return { openLobby, create, submit, saveLocal, panelFor, onAuth, confirmResign, isOnline, handleJoin };
+  return { openLobby, create, submit, saveLocal, panelFor, onAuth, confirmResign, isOnline, handleJoin, fillList };
 })();

@@ -266,8 +266,10 @@ const Online = (() => {
         <span class="rk rk-${esc(g.rank_letter || 'none')} sm">${g.rank_letter ? esc(g.rank_letter) : '–'}</span></div>`;
     }).join('');
     if (!rows) rows = '<p>No games yet. Finish a game against the AI and it will show up here.</p>';
-    modal(`<h2>My games</h2>${pend ? `<p>${pend} result${pend===1?'':'s'} waiting to upload.</p>` : ''}<div class="hist">${rows}</div><div class="row"><button class="pri" id="mClose">Close</button></div>`);
+    modal(`<h2>My games</h2><div class="optcap"><span>Online</span></div><div id="nList"><p class="optnote">Loading…</p></div>
+      <div class="optcap"><span>Vs the AI</span></div>${pend ? `<p>${pend} result${pend===1?'':'s'} waiting to upload.</p>` : ''}<div class="hist">${rows}</div><div class="row"><button class="pri" id="mClose">Close</button></div>`, false, 'scroll left');
     $('mClose').onclick = closeModal;
+    if (typeof Net !== 'undefined') Net.fillList();
   }
 
   // ---------- UI: leaderboard ----------
