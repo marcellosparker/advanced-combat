@@ -113,6 +113,10 @@ button:disabled{opacity:.5}
       <p class="muted" style="margin:0 0 6px">Each visit's source: a <code>?ref=</code> or <code>utm_source</code> tag if the link had one, otherwise the site that linked here, otherwise “direct”. “In a frame” counts visits from embeds such as the itch.io page. Automated browsers aren’t counted. Same period as the charts.</p>
       <div id="t-sources"></div></div>
 
+    <div class="card sec"><h3 style="margin-top:0">VS Invite (online)</h3>
+      <p class="muted" style="margin:0 0 6px">Friend-vs-friend games by invite. “Live” counts are right now; the rest are invites <em>created</em> in the selected period. “Stalled” = an accepted game with no move in over 7 days.</p>
+      <div class="kpis" id="k-invites" style="margin-bottom:0"></div></div>
+
     <div class="card sec"><h3 style="margin-top:0">AI difficulty</h3>
       <p class="muted" style="margin:0 0 6px">Games against the AI by difficulty, since difficulty levels launched. “Unfinished” means the game was never won or lost: the player left or started another game.</p>
       <div id="t-diff"></div>
@@ -190,14 +194,14 @@ async function boot(){
 async function load(){
   $('refresh').disabled = true; $('refresh').textContent = 'Loading…';
   const days = +$('range').value;
-  const [ov, daily, users, fb, games, src, maps, quits] = await Promise.all([
+  const [ov, daily, users, fb, games, src, maps, quits, invites] = await Promise.all([
     sb.rpc('admin_overview'), sb.rpc('admin_daily', { days_back: days }), sb.rpc('admin_users'),
-    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days }), sb.rpc('admin_maps', { days_back: days }), sb.rpc('admin_quits', { days_back: days })
+    sb.rpc('admin_feedback', { max_rows: 200 }), sb.rpc('admin_games', { max_rows: 200 }), sb.rpc('admin_sources', { days_back: days }), sb.rpc('admin_maps', { days_back: days }), sb.rpc('admin_quits', { days_back: days }), sb.rpc('admin_invites', { days_back: days })
   ]);
   $('refresh').disabled = false; $('refresh').textContent = 'Refresh';
   const err = [ov, daily, users, fb, games].find(r => r.error);
   if (err) { $('note').textContent = 'Couldn’t load: ' + err.error.message; return; }
-  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [], maps: (maps && !maps.error && maps.data) || [], quits: (quits && !quits.error && quits.data) || {by_diff:[], quits:[]} };
+  D = { ov: ov.data, daily: daily.data || [], users: users.data || [], fb: fb.data || [], games: games.data || {}, sources: (src && !src.error && src.data) || [], maps: (maps && !maps.error && maps.data) || [], quits: (quits && !quits.error && quits.data) || {by_diff:[], quits:[]}, invites: (invites && !invites.error && invites.data) || null };
   render();
 }
 $('refresh').onclick = load;
@@ -233,10 +237,25 @@ function render(){
   lineChart($('cActivity'), days, act);
   lineChart($('cActive'), days, [{name:'Active players', color:'var(--series-1)', values:D.daily.map(d => d.active_users)}]);
 
-  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps(); renderQuits();
+  renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps(); renderQuits(); renderInvites();
 }
 const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta' };
 const DIFF_NAMES = { easy:'Easy', normal:'Normal', hard:'Hard' };
+function renderInvites(){
+  const i = D.invites, el = $('k-invites'); if (!el) return;
+  if (!i){ el.innerHTML = '<p class="muted" style="margin:0">No invite data.</p>'; return; }
+  const acceptRate = i.created ? Math.round(100 * i.accepted / i.created) : null;
+  const finishRate = i.accepted ? Math.round(100 * i.finished / i.accepted) : null;
+  const tiles = [
+    ['Live games', fmt(i.live_active), `${fmt(i.live_waiting)} invites waiting${i.stalled ? ' · ' + fmt(i.stalled) + ' stalled' : ''}`],
+    ['Invites created', fmt(i.created), `${fmt(i.hosts)} host${i.hosts === 1 ? '' : 's'}`],
+    ['Accepted', fmt(i.accepted), `${pct(acceptRate)} accept rate`],
+    ['Deleted invites', fmt(i.deleted), 'never accepted'],
+    ['Finished', fmt(i.finished), `${pct(finishRate)} of accepted${i.resigned ? ' · ' + fmt(i.resigned) + ' by resign' : ''}`],
+    ['Median game length', i.median_days == null ? '—' : i.median_days + ' days', i.avg_turns == null ? 'finished games' : `~${i.avg_turns} turns avg`]
+  ];
+  el.innerHTML = tiles.map(([l, v, sub]) => `<div class="card kpi"><div class="lbl">${esc(l)}</div><div class="val">${esc(v)}</div><div class="sub">${esc(sub)}</div></div>`).join('');
+}
 function renderQuits(){
   const Q = D.quits || {}, bd = Q.by_diff || [], qs = Q.quits || [];
   const got = Object.fromEntries(bd.map(r => [r.diff, r]));
