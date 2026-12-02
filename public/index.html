@@ -2859,7 +2859,7 @@ function openMenu(){
   modal(`<div class="mtitle"><img class="mlogo" src="/logo.webp" alt="Battlemax" width="900" height="335"></div><small class="msub">A TACTICS SAGA</small>
   <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
   <div class="row"><button class="pri" id="mAI" aria-label="New game vs AI">New game<br>vs AI</button><button id="mHot" aria-label="Two players, one phone">Two players<br>one phone</button></div>
-  <div class="row"><button id="mNet" class="net">Play online <small>with a friend</small></button></div>
+  <div class="row"><button id="mNet" aria-label="New game vs invite">New game<br>vs Invite</button></div>
   <div class="optcap"><span>Options</span></div>
   <div class="opts">${optBtn('mLuck', 'Luck', settings.luck)}${optBtn('mFog', 'Fog of war', settings.fog)}${optBtn('mAnim', 'Animations', settings.anim)}${optBtn('mSnd', 'Sound', settings.sound)}${optBtn('mMus', 'Music', settings.music)}${optBtn('mTips', 'Tips', settings.tips)}</div>
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
