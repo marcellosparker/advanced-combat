@@ -168,7 +168,7 @@ const Net = (() => {
   function renderList(){
     const el = $('nList'); if (!el) return;
     el.classList.add('nlist');
-    if (!mine.length){ el.innerHTML = '<p class="optnote">No online games yet. Create an invite and send the link to a friend.</p>'; return; }
+    if (!mine.length){ el.innerHTML = '<p class="optnote">No games vs friends yet. Create an invite and send the link to a friend.</p>'; return; }
     el.innerHTML = mine.map(m => {
       const opp = m.opponent ? esc(m.opponent) : 'Waiting for opponent';
       let state, cls;
