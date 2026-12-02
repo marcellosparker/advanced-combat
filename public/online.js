@@ -4,7 +4,7 @@
 // Talks to Supabase. Everything here is optional: if config is missing or
 // the network fails, the game keeps working offline.
 // ============================================================
-const CLIENT_VERSION = '0.10.0';
+const CLIENT_VERSION = '0.11.0';
 const Online = (() => {
   const cfg = window.AC_CONFIG || {};
   const configured = !!(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
@@ -119,7 +119,7 @@ const Online = (() => {
   async function onGameOver(){
     if (G && G.over && !G.trackedEnd){
       G.trackedEnd = true;
-      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic', gid: G.gid || null, diff: G.diff || null });
+      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : G.mode === 'online' ? G.over === G.me : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic', gid: G.gid || null, diff: G.diff || null });
     }
     const row = buildResult();
     if (!row) return;
@@ -266,8 +266,10 @@ const Online = (() => {
         <span class="rk rk-${esc(g.rank_letter || 'none')} sm">${g.rank_letter ? esc(g.rank_letter) : '–'}</span></div>`;
     }).join('');
     if (!rows) rows = '<p>No games yet. Finish a game against the AI and it will show up here.</p>';
-    modal(`<h2>My games</h2>${pend ? `<p>${pend} result${pend===1?'':'s'} waiting to upload.</p>` : ''}<div class="hist">${rows}</div><div class="row"><button class="pri" id="mClose">Close</button></div>`);
+    modal(`<h2>My games</h2><div class="optcap"><span>VS Invite</span></div><div id="nList"><p class="optnote">Loading…</p></div>
+      <div class="optcap"><span>Vs the AI</span></div>${pend ? `<p>${pend} result${pend===1?'':'s'} waiting to upload.</p>` : ''}<div class="hist">${rows}</div><div class="row"><button class="pri" id="mClose">Close</button></div>`, false, 'scroll left');
     $('mClose').onclick = closeModal;
+    if (typeof Net !== 'undefined') Net.fillList();
   }
 
   // ---------- UI: leaderboard ----------
@@ -331,6 +333,7 @@ const Online = (() => {
     track('session_start', Object.assign({ screen: innerWidth + 'x' + innerHeight, resumed: !!(G && G.day > 1) }, visitSource()));
     await loadProfile(); renderChip();
     if (signedIn()) { const n = await flushPending(); if (n) toast(`${n} saved result${n===1?'':'s'} uploaded`); }
+    if (typeof Net !== 'undefined') Net.onAuth();
     sb.auth.onAuthStateChange(async (event, s) => {
       session = s;
       if (event === 'PASSWORD_RECOVERY') newPasswordPrompt();
@@ -339,11 +342,13 @@ const Online = (() => {
         setTimeout(async () => {
           await loadProfile(); renderChip();
           if (event === 'SIGNED_IN') { const n = await flushPending(); if (n) toast(`${n} saved result${n===1?'':'s'} uploaded`); }
+          if (typeof Net !== 'undefined') Net.onAuth();
         }, 0);
       }
     });
   }
-  return { configured, track, init, openAccount, openHistory, openLeaderboard, openFeedback, onGameOver, signedIn };
+  return { configured, track, init, openAccount, openHistory, openLeaderboard, openFeedback, onGameOver, signedIn,
+    client: () => sb, userId: () => (session && session.user ? session.user.id : null), myName: () => (profile ? profile.display_name : null) };
 })();
 document.getElementById('acctBtn').onclick = () => Online.openAccount();
 const fbBtn = document.getElementById('fbBtn'); if (fbBtn) fbBtn.onclick = () => Online.openFeedback();

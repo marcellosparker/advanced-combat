@@ -36,3 +36,6 @@ grant execute on function public.admin_maps(integer) to authenticated;
 alter table public.events drop constraint if exists events_kind_check;
 alter table public.events add constraint events_kind_check check (kind = any (array['session_start','game_start','game_end','guide_view','tip_click','game_leave','game_abandon']));
 -- admin_quits(days_back): per-difficulty outcomes and the last snapshot of every unfinished game (see live DB for body).
+
+-- Online multiplayer: public.matches + create_match / match_preview / join_match / submit_turn / resign_match / my_matches
+-- (applied as migration "online_matches"; see the live database for the function bodies).
