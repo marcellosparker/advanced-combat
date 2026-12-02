@@ -15,6 +15,7 @@ const Net = (() => {
   const PEND = 'advcombat.netPending';
   const setPending = v => { try { v ? localStorage.setItem(PEND, JSON.stringify(Object.assign({ at: Date.now() }, v))) : localStorage.removeItem(PEND); } catch(e){} };
   const takePending = () => { try { const v = JSON.parse(localStorage.getItem(PEND) || 'null'); localStorage.removeItem(PEND); return v && Date.now() - v.at < 30 * 60 * 1000 ? v : null; } catch(e){ return null; } };
+  const TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const inviteUrl = code => `${location.origin}/?join=${code}`;
   const isOnline = () => G && G.mode === 'online';
@@ -175,7 +176,7 @@ const Net = (() => {
       else if (m.status === 'active'){ state = m.turn === m.me ? 'Your turn' : 'Their turn'; cls = m.turn === m.me ? 'go' : 'wait'; }
       else { const won = m.winner === m.me; state = (won ? 'Won' : 'Lost') + (m.win_by === 'resign' ? ' · resigned' : ''); cls = won ? 'won' : 'lost'; }
       const myCo = m.co && m.co[m.me], name = myCo && COS[myCo] ? COS[myCo].n : '';
-      const del = m.status === 'waiting' && m.me === 'red' ? `<button class="ndel" data-del="${m.id}" aria-label="Delete this invite" title="Delete invite">✕</button>` : '';
+      const del = m.status === 'waiting' && m.me === 'red' ? `<button class="ndel" data-del="${m.id}" aria-label="Delete this invite" title="Delete invite">${TRASH}</button>` : '';
       return `<div class="nitem"><button class="nrow" data-id="${m.id}"><span class="nmain"><b>${m.status === 'waiting' ? 'Open invite' : 'vs ' + opp}</b><small>${esc(MAPN(m.map))} · Day ${m.day}${name ? ' · ' + esc(name) : ''}</small></span><span class="nstate ${cls}">${state}</span></button>${del}</div>`;
     }).join('');
     el.querySelectorAll('[data-id]').forEach(b => b.onclick = () => openMatch(b.dataset.id));
@@ -185,7 +186,7 @@ const Net = (() => {
     const row = btn.closest('.nitem');
     if (!btn.classList.contains('sure')){   // second tap confirms, so a stray tap can't delete
       btn.classList.add('sure'); btn.textContent = 'Delete?';
-      setTimeout(() => { if (btn.isConnected){ btn.classList.remove('sure'); btn.textContent = '✕'; } }, 3000);
+      setTimeout(() => { if (btn.isConnected){ btn.classList.remove('sure'); btn.innerHTML = TRASH; } }, 3000);
       return;
     }
     btn.disabled = true;
