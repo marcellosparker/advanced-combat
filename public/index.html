@@ -1490,7 +1490,7 @@ function updatePanel(){
 }
 function updatePanelInner(){
   if (!G) return;
-  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'New game', c:'pri', f:openMenu}]); return; }
+  if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'Results', c:'pri', f:() => { const lr = lastResult(); showVictory(lr && lr.at === G.resultAt ? lr : resultData(), true); }}, {l:'New game', f:openMenu}]); return; }
   if (busy || isAI(G.turn)){ setPanel(`${sideTag(G.turn)} is moving…`, []); return; }
   const endBtn = {l:'End turn', c:'pri', f:confirmEnd};
   if (ui.mode === 'idle'){
@@ -2577,18 +2577,31 @@ function playPower(s, k){
 
 // ---------- VICTORY SCENE ----------
 let vicShownFor = null;
-function rankFor(w, l){
-  const a = stat(w), b = stat(l);
+// A finished game is kept as a small snapshot so its results can be reopened (and shared) after leaving the screen.
+const LAST_KEY = 'advcombat.lastResult';
+function resultData(){
+  const w = G.over, l = other(w);
+  return { w, l, mode: G.mode, diff: G.diff || null, map: G.map || 'classic', day: G.day, winBy: G.winBy || 'hq', co: {...G.co},
+    stats: {[w]: {...stat(w)}, [l]: {...stat(l)}}, uses: {...G.uses}, props: {[w]: propsOf(w), [l]: propsOf(l)}, at: Date.now() };
+}
+function lastResult(){ try { return JSON.parse(localStorage.getItem(LAST_KEY) || 'null'); } catch(e){ return null; } }
+function rankForR(R){
+  const a = R.stats[R.w];
   const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
-  const speed = clamp(100 - (G.day - 6) * 6);
+  const speed = clamp(100 - (R.day - 6) * 6);
   const power = clamp(a.destroyed ? 20 + a.destroyed / Math.max(1, a.lost) * 40 : 30);
   const tech = clamp(100 - a.lost / Math.max(1, a.built + 2) * 100);
   const score = Math.round((speed + power + tech) / 3);
   const letter = score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 60 ? 'B' : score >= 45 ? 'C' : 'D';
   return {speed, power, tech, score, letter};
 }
-function statsHTML(w, l){
-  const a = stat(w), b = stat(l), r = rankFor(w, l);
+function rankFor(w, l){ return rankForR({w, l, day: G.day, stats: {[w]: stat(w), [l]: stat(l)}}); }
+const coName = id => (COS[id] || {}).n || id;
+function resultTitle(R){
+  return R.mode === 'ai' ? (R.w === 'red' ? 'Victory!' : 'Defeat') : `${SIDES[R.w].n} wins!`;
+}
+function statsHTML(R){
+  const w = R.w, l = R.l, a = R.stats[w], b = R.stats[l], r = rankForR(R);
   const g = v => Math.round(v).toLocaleString() + ' G';
   const rows = [
     ['Units built', a.built, b.built],
@@ -2599,39 +2612,139 @@ function statsHTML(w, l){
     ['Income earned', g(a.earned), g(b.earned)],
     ['Spent on units', g(a.spent), g(b.spent)],
     ['Spent on repairs', g(a.repairs), g(b.repairs)],
-    ['Powers used', G.uses[w], G.uses[l]],
-    ['Properties held', propsOf(w), propsOf(l)]
+    ['Powers used', R.uses[w], R.uses[l]],
+    ['Properties held', R.props[w], R.props[l]]
   ];
-  const how = G.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
-  let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coOf(w).n} ${how} on day ${G.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
+  const how = R.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
+  let h = `<div class="vrank"><span class="rk rk-${r.letter}">${r.letter}</span><div><b>${coName(R.co[w])} ${how} on day ${R.day}</b><small>Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts</small></div></div>`;
   h += `<div class="vstats"><span></span><span style="color:${SIDES[w].c}">${sideTag(w)}</span><span style="color:${SIDES[l].c}">${sideTag(l)}</span>`;
   for (const [k, x, y] of rows) h += `<span>${k}</span><span>${x}</span><span>${y}</span>`;
   return h + '</div>';
 }
-function showVictory(){
-  const w = G.over, l = other(w), el = $('vic');
-  const title = G.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
-  SND.stopMusic(true); SND.play(G.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3);
+function showVictory(R, again){
+  R = R || resultData();
+  const w = R.w, l = R.l, el = $('vic');
+  const title = R.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `<img class="vshield" src="/shield-${w}.webp" alt="">${SIDES[w].n.toUpperCase()} WINS!`;
+  if (!again){ SND.stopMusic(true); SND.play(R.mode === 'ai' && w !== 'red' ? 'defeat' : 'victory', .3); }
   let conf = '';
-  if (settings.anim) for (let i=0;i<46;i++){
+  if (settings.anim && !again) for (let i=0;i<46;i++){
     const col = ['#f2b93b', SIDES[w].c, '#ffffff', '#7fe08a', SIDES[w].d][i%5];
     conf += `<i style="left:${Math.random()*100}%;background:${col};animation-delay:${(Math.random()*2.2).toFixed(2)}s;animation-duration:${(2.4+Math.random()*2).toFixed(2)}s;transform:rotate(${Math.random()*360}deg)"></i>`;
   }
-  el.className = 'fx' + (settings.anim ? '' : ' still');
+  el.className = 'fx' + (settings.anim && !again ? '' : ' still');
   el.style.setProperty('--sc', SIDES[w].c);
+  const live = G && G.over && G.gid && R.at === (G.resultAt || 0);
   el.innerHTML = `<div class="rays"></div><div class="confetti">${conf}</div>
     <div class="vcard">
       <div class="vtitle" style="color:${SIDES[w].c}">${title}</div>
       <div class="vstage">
-        <div class="vwin">${avatarSVG(G.co[w], w, 'win')}<div class="vname">${coOf(w).n}<small>${sideTag(w)}</small></div></div>
-        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(G.co[l], l, 'lose')}<div class="vname">${coOf(l).n}<small>${sideTag(l)}</small></div></div>
+        <div class="vwin">${avatarSVG(R.co[w], w, 'win')}<div class="vname">${coName(R.co[w])}<small>${sideTag(w)}</small></div></div>
+        <div class="vlose"><div class="smoke"><b></b><b></b><b></b></div>${avatarSVG(R.co[l], l, 'lose')}<div class="vname">${coName(R.co[l])}<small>${sideTag(l)}</small></div></div>
       </div>
-      ${statsHTML(w, l)}
+      ${statsHTML(R)}
       <div class="vsave" id="vSave"></div>
-      <div class="row"><button class="pri" id="vNew">New game</button><button id="vMap">View map</button></div>${tipLink('tiplink vic')}
+      <div class="row"><button class="pri" id="vNew">New game</button><button id="vShare">Share</button><button id="vMap">${live ? 'View map' : 'Close'}</button></div>${tipLink('tiplink vic')}
     </div>`;
   $('vNew').onclick = () => { el.className = 'fx hide'; openMenu(); };
   $('vMap').onclick = () => { el.className = 'fx hide'; };
+  $('vShare').onclick = () => shareResult(R);
+  if (again && live && typeof Online !== 'undefined') Online.onGameOver();   // re-shows the save/sign-in line
+}
+
+// ---------- SHARE A RESULT ----------
+const loadImg = src => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const portraitSrc = (id, mood) => `/portraits/${id}-${mood}.webp${id === 'ash' ? '?v=2' : ''}`;
+function shareText(R){
+  const r = rankForR(R), you = R.mode === 'ai' ? 'red' : R.w;
+  const head = R.mode === 'ai'
+    ? (R.w === 'red' ? `I beat the ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI` : `The ${DIFF[R.diff || 'normal'] ? DIFF[R.diff || 'normal'].n + ' ' : ''}AI beat me`)
+    : `${SIDES[R.w].n} won`;
+  const how = R.winBy === 'hq' ? 'took the HQ' : 'wiped out every unit';
+  return `${head} in Battlemax! ${coName(R.co[R.w])} ${how} on day ${R.day} of ${(MAPS[R.map] || MAPS.classic).name}` + (R.mode !== 'ai' || R.w === 'red' ? ` · Rank ${r.letter} (${r.score} pts)` : '') + '. Play free:';
+}
+// The share image mirrors the victory screen: title, both commanders, rank line and the full stats table.
+async function shareCard(R){
+  const Wd = 1080, Ht = 1500, c = document.createElement('canvas'); c.width = Wd; c.height = Ht;
+  const x = c.getContext('2d'), r = rankForR(R), w = R.w, l = R.l, A = R.stats[w], B = R.stats[l];
+  const [logo, pw, pl, sw, sl] = await Promise.all([loadImg('/logo.webp'), loadImg(portraitSrc(R.co[w], 'win')), loadImg(portraitSrc(R.co[l], 'lose')), loadImg(`/shield-${w}.webp`), loadImg(`/shield-${l}.webp`)]);
+  const DISP = '"Lilita One", system-ui, sans-serif', UI = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  // background: dark wood with rays in the winner's colour, like the victory screen
+  x.fillStyle = '#24160c'; x.fillRect(0, 0, Wd, Ht);
+  x.save(); x.translate(Wd / 2, 330); x.globalAlpha = .2; x.fillStyle = SIDES[w].c;
+  for (let k = 0; k < 30; k++){ x.rotate(Math.PI * 2 / 30); x.beginPath(); x.moveTo(0, 0); x.lineTo(1600, -90); x.lineTo(1600, 90); x.closePath(); x.fill(); }
+  x.restore();
+  const vg = x.createRadialGradient(Wd / 2, 400, 200, Wd / 2, 600, 900); vg.addColorStop(0, 'rgba(36,22,12,0)'); vg.addColorStop(1, 'rgba(20,12,6,.85)');
+  x.fillStyle = vg; x.fillRect(0, 0, Wd, Ht);
+  if (logo){ const h = 92, lw = logo.width * h / logo.height; x.drawImage(logo, (Wd - lw) / 2, 22, lw, h); }
+  // title
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  const title = (R.mode === 'ai' ? (w === 'red' ? 'VICTORY!' : 'DEFEAT') : `${SIDES[w].n.toUpperCase()} WINS!`);
+  x.font = `italic 400 104px ${DISP}`; x.lineJoin = 'round';
+  x.lineWidth = 14; x.strokeStyle = '#2a180a'; x.strokeText(title, Wd / 2, 222);
+  x.fillStyle = SIDES[w].c; x.fillText(title, Wd / 2, 222);
+  // stage: big winner left, smaller defeated right
+  if (pw){ const g = x.createRadialGradient(330, 400, 20, 330, 400, 230); g.addColorStop(0, 'rgba(242,185,59,.45)'); g.addColorStop(1, 'rgba(242,185,59,0)'); x.fillStyle = g; x.fillRect(80, 160, 500, 480); x.drawImage(pw, 170, 250, 320, 320); }
+  if (pl){ x.save(); x.globalAlpha = .9; x.drawImage(pl, 650, 350, 220, 220); x.restore(); }
+  const nm = (id, side, shield, cx, y, big) => {
+    x.font = `400 ${big ? 44 : 36}px ${DISP}`; x.fillStyle = '#fbe6b4'; x.lineWidth = 6; x.strokeStyle = '#2a180a'; x.strokeText(coName(id), cx, y); x.fillText(coName(id), cx, y);
+    x.font = `400 ${big ? 32 : 28}px ${DISP}`; const t = SIDES[side].n, tw = x.measureText(t).width, sh = big ? 34 : 30;
+    if (shield) x.drawImage(shield, cx - tw / 2 - sh * .75 - 6, y + 14, sh * .85, sh);
+    x.fillStyle = '#e9cf96'; x.fillText(t, cx + sh * .4, y + 42);
+  };
+  nm(R.co[w], w, sw, 330, 622, true); nm(R.co[l], l, sl, 760, 622, false);
+  const box = (y, h) => { x.fillStyle = 'rgba(58,36,18,.94)'; x.strokeStyle = '#2a180a'; x.lineWidth = 2; x.beginPath(); x.roundRect(60, y, Wd - 120, h, 22); x.fill(); x.stroke(); };
+  // rank line
+  box(700, 118);
+  const rkCol = {S:['#ffe27a','#e8742c'], A:['#f2b93b','#f2b93b'], B:['#7fe08a','#7fe08a'], C:['#7ab8ff','#7ab8ff'], D:['#9aa1ad','#9aa1ad']}[r.letter];
+  const rg = x.createLinearGradient(84, 720, 164, 800); rg.addColorStop(0, rkCol[0]); rg.addColorStop(1, rkCol[1]);
+  x.fillStyle = rg; x.beginPath(); x.roundRect(84, 719, 80, 80, 16); x.fill();
+  x.font = `italic 400 58px ${DISP}`; x.fillStyle = '#1b1b1b'; x.fillText(r.letter, 124, 780);
+  x.textAlign = 'left';
+  const how = R.winBy === 'hq' ? 'captured the HQ' : 'routed every enemy unit';
+  x.font = `800 32px ${UI}`; x.fillStyle = '#ffffff'; x.fillText(`${coName(R.co[w])} ${how} on day ${R.day}`, 190, 752);
+  x.font = `500 26px ${UI}`; x.fillStyle = '#e9cf96'; x.fillText(`Speed ${r.speed} · Power ${r.power} · Technique ${r.tech} → ${r.score} pts`, 190, 792);
+  // stats table
+  const g = v => Math.round(v).toLocaleString() + ' G';
+  const rows = [['Units built', A.built, B.built], ['Units destroyed', A.destroyed, B.destroyed], ['Units lost', A.lost, B.lost],
+    ['Damage dealt', g(A.dmg), g(B.dmg)], ['Properties captured', A.captures, B.captures], ['Income earned', g(A.earned), g(B.earned)],
+    ['Spent on units', g(A.spent), g(B.spent)], ['Spent on repairs', g(A.repairs), g(B.repairs)], ['Powers used', R.uses[w], R.uses[l]], ['Properties held', R.props[w], R.props[l]]];
+  const ty = 842, rh = 44, top = ty + 70; box(ty, 70 + rows.length * rh + 12);
+  const c1 = 760, c2 = 990;
+  x.font = `400 30px ${DISP}`; x.textAlign = 'right';
+  const head = (side, shield, cx) => { x.fillStyle = SIDES[side].c; const t = SIDES[side].n, tw = x.measureText(t).width; x.fillText(t, cx, ty + 44); if (shield) x.drawImage(shield, cx - tw - 34, ty + 20, 25, 30); };
+  head(w, sw, c1); head(l, sl, c2);
+  x.strokeStyle = '#7a5230'; x.lineWidth = 2; x.beginPath(); x.moveTo(90, top); x.lineTo(Wd - 90, top); x.stroke();
+  x.textBaseline = 'middle';
+  rows.forEach(([k, a, b], i) => {
+    const y = top + rh * i + rh / 2;
+    x.textAlign = 'left'; x.font = `500 25px ${UI}`; x.fillStyle = '#e9cf96'; x.fillText(k, 90, y);
+    x.textAlign = 'right'; x.fillStyle = '#ffffff'; x.fillText(String(a), c1, y); x.fillText(String(b), c2, y);
+    if (i < rows.length - 1){ x.strokeStyle = '#4a2f1a'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(90, top + rh * (i + 1)); x.lineTo(Wd - 90, top + rh * (i + 1)); x.stroke(); }
+  });
+  // footer
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.font = `500 28px ${UI}`; x.fillStyle = '#e9cf96';
+  x.fillText(`${(MAPS[R.map] || MAPS.classic).name} · ${R.mode === 'ai' ? (DIFF[R.diff || 'normal'] || DIFF.normal).n + ' AI' : 'Pass & play'}`, Wd / 2, 1420);
+  x.font = `400 42px ${DISP}`; x.fillStyle = '#f2b93b'; x.fillText('Play free at battlemax.app', Wd / 2, 1470);
+  return new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function shareResult(R){
+  const btn = $('vShare'); if (btn){ btn.disabled = true; btn.textContent = 'Preparing…'; }
+  const url = 'https://battlemax.app/?ref=share', text = shareText(R);
+  try {
+    const blob = await shareCard(R);
+    const file = blob ? new File([blob], 'battlemax-result.png', {type:'image/png'}) : null;
+    if (typeof Online !== 'undefined') Online.track('result_share', {map: R.map, mode: R.mode, diff: R.diff, won: R.mode === 'ai' ? R.w === 'red' : null});
+    if (file && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], text: text + ' ' + url});
+    } else if (navigator.share){
+      await navigator.share({title:'Battlemax', text, url});
+    } else {
+      if (blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'battlemax-result.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+      try { await navigator.clipboard.writeText(text + ' ' + url); toast('Image saved · text copied'); } catch(e){ toast('Image saved'); }
+    }
+  } catch(e){ /* share sheet dismissed */ }
+  if (btn){ btn.disabled = false; btn.textContent = 'Share'; }
 }
 
 $('pwr').addEventListener('click', () => { if (fxSkip) fxSkip(); });
@@ -2732,7 +2845,8 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mHelp">How to play</button>${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}</div>${tipLink()}`, false, 'scroll');
+  if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
   const toggle = (id, key) => { $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); $(id).setAttribute('aria-checked', String(!!settings[key])); }; };
   toggle('mLuck', 'luck'); toggle('mFog', 'fog'); toggle('mAnim', 'anim'); toggle('mSnd', 'sound'); toggle('mMus', 'music'); toggle('mTips', 'tips');
   $('mTips').addEventListener('click', () => { if (settings.tips){ tipsSeen = {}; try { localStorage.removeItem(TIPS_KEY); } catch(e){} } tipShown = undefined; coach(); });
@@ -2812,7 +2926,9 @@ function gameOver(){
   if (!G.over || vicShownFor === G) return;
   vicShownFor = G;
   closeModal();
-  showVictory();
+  const R = resultData(); G.resultAt = R.at;
+  try { localStorage.setItem(LAST_KEY, JSON.stringify(R)); } catch(e){}
+  showVictory(R);
   clearSave();
   if (typeof Online !== 'undefined') Online.onGameOver();
 }
