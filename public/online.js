@@ -13,7 +13,8 @@ const Online = (() => {
   }) : null;
   let session = null, profile = null;
   const PENDING_KEY = 'advcombat.pendingResults', DEVICE_KEY = 'advcombat.device';
-  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2));
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
   const SESSION_ID = uuid();
   function deviceId(){ try { let d = localStorage.getItem(DEVICE_KEY); if (!d) { d = uuid(); localStorage.setItem(DEVICE_KEY, d); } return d; } catch(e){ return null; } }
   // Usage tracking: what happened, never personal details. Fire-and-forget; failures are ignored.
@@ -93,18 +94,21 @@ const Online = (() => {
     if (!G || !G.over || G.mode !== 'ai') return null;
     const me = 'red', foe = 'blue', won = G.over === me;
     const r = won ? rankFor(me, foe) : null;
-    if (!G.gid) G.gid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+    // games.id is a uuid column; G.gid may be a short code, so coerce to a valid uuid (stable per game)
+    if (!G.gid || !UUID_RE.test(G.gid)) G.gid = uuid();
     return {
       id: G.gid, won, player_co: G.co[me], ai_co: G.co[foe], days: G.day,
       win_by: G.winBy === 'hq' || G.winBy === 'rout' ? G.winBy : null,
       rank_letter: r ? r.letter : null, score: r ? r.score : null,
-      fog: !!G.fog, luck: !!G.luck, map: 'crossroads',
+      fog: !!G.fog, luck: !!G.luck, map: G.map || 'classic',
       stats: { me: stat(me), ai: stat(foe), powers: { me: G.uses[me], ai: G.uses[foe] }, props: { me: propsOf(me), ai: propsOf(foe) } },
       client_version: CLIENT_VERSION
     };
   }
   async function insertResult(row){
-    const { error } = await sb.from('games').insert({ ...row, user_id: session.user.id });
+    // Rescue queued rows saved with a non-uuid id (old bug): the uuid column rejects them (22P02).
+    const id = row.id && UUID_RE.test(row.id) ? row.id : uuid();
+    const { error } = await sb.from('games').insert({ ...row, id, user_id: session.user.id });
     // 23505 = duplicate id: already saved, treat as success
     if (error && error.code !== '23505') throw error;
   }

@@ -699,7 +699,7 @@ function newGame(mode, luck, fog, co, mapId){
   if (settings.music) SND.setMusic(true);
   mapId = MAPS[mapId] ? mapId : 'classic';
   ROWS = MAPS[mapId].rows;
-  G = {mode, luck, fog, co, map:mapId, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: Math.random().toString(36).slice(2, 12), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+  G = {mode, luck, fog, co, map:mapId, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);})), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
        tiles:[], units:[], nextId:1, over:null, seed:(Date.now() % 2147483647)};
   rngState = G.seed;
   for (let y=0; y<H; y++){
