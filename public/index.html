@@ -662,9 +662,10 @@ let G = null, ui = {mode:'idle'}, busy = false;
 if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){}, setSound(){}, setMusic(){}, duck(){}, stopMusic(){}, battleStart(){}, battleStop(){} };
 const SND = window.Sound;
 let settings = {luck:true, fog:false, anim:true, sound:true, music:true};
-try { const st = JSON.parse(localStorage.getItem('advcombat.settings') || 'null'); if (st) Object.assign(settings, {diff:'normal'}, st); } catch(e){}
-if (!settings.diff) settings.diff = 'easy';
-if (settings.tips == null) settings.tips = settings.diff === 'easy';   // first-game tips: on for new players   // first-time players start on Easy; returning players keep the AI they know (Normal)
+let hadSettings = false;
+try { const st = JSON.parse(localStorage.getItem('advcombat.settings') || 'null'); if (st) { Object.assign(settings, {diff:'normal'}, st); hadSettings = true; } } catch(e){}
+if (!settings.diff) settings.diff = 'normal';   // AI difficulty defaults to Normal
+if (settings.tips == null) settings.tips = !hadSettings;   // first-game tips: on for first-time players
 const saveSettings = () => { try { localStorage.setItem('advcombat.settings', JSON.stringify(settings)); } catch(e){} };
 SND.setSound(settings.sound); SND.setMusic(settings.music);
 let rngState = 1;
