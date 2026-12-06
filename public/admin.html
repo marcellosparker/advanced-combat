@@ -95,6 +95,7 @@ button:disabled{opacity:.5}
       <h1>Battlemax <small>· Admin</small></h1>
       <div class="grow"></div>
       <span class="muted" id="who"></span>
+      <select id="mode" aria-label="Game mode"><option value="all" selected>All modes</option><option value="build">Build only</option><option value="army">Army only</option></select>
       <select id="range" aria-label="Date range"><option value="14">Last 14 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
       <button id="refresh">Refresh</button>
       <button id="out">Sign out</button>
@@ -206,6 +207,7 @@ async function load(){
 }
 $('refresh').onclick = load;
 $('range').onchange = load;
+$('mode').onchange = () => { MODE = $('mode').value; if (D && D.ov) render(); };
 
 // ---------- render ----------
 function render(){
@@ -239,8 +241,12 @@ function render(){
 
   renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps(); renderQuits(); renderInvites();
 }
-const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta' };
+const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta', crossing:'The Crossing' };
 const DIFF_NAMES = { easy:'Easy', normal:'Normal', hard:'Hard' };
+const RULES_NAMES = { build:'Build', army:'Army' };
+const modeLabel = r => RULES_NAMES[(r || 'build')] || (r || 'build');
+let MODE = 'all';   // Army/Build filter for the games, maps and quits tables
+const modeMatch = r => MODE === 'all' || (r.rules || 'build') === MODE;
 function renderInvites(){
   const i = D.invites, el = $('k-invites'); if (!el) return;
   if (!i){ el.innerHTML = '<p class="muted" style="margin:0">No invite data.</p>'; return; }
@@ -269,37 +275,47 @@ function renderQuits(){
     {k:'unfinished', l:'Unfinished', num:1}, {k:'quit_rate', l:'Quit rate', num:1, html:r => pct(r.quit_rate)},
     {k:'avg_days', l:'Avg days', num:1, html:r => r.avg_days == null ? '—' : r.avg_days}
   ], {sort:'started', empty:'No games yet'});
-  const ai = qs.filter(q => q.mode === 'ai');
+  // mode-aware "was the player winning when they left?" — Army mode has no cities, so judge by army value only
+  const isArmy = q => (q.rules || 'build') === 'army';
+  const stateOf = q => {
+    if (q.mode !== 'ai') return 'Pass & play';
+    if (isArmy(q)) return q.army_red < q.army_blue * 0.8 ? 'Behind' : (q.army_red > q.army_blue * 1.1 ? 'Ahead' : 'Even');
+    return (q.props_red < q.props_blue || q.army_red < q.army_blue * 0.8) ? 'Behind' : (q.props_red > q.props_blue && q.army_red >= q.army_blue) ? 'Ahead' : 'Even';
+  };
+  const ai = qs.filter(q => q.mode === 'ai' && modeMatch(q));
   if (ai.length){
     const days = ai.map(q => q.quit_day).sort((a,b) => a-b), med = days[Math.floor(days.length/2)];
-    const behind = ai.filter(q => q.props_red < q.props_blue || q.army_red < q.army_blue * 0.8).length;
-    $('quitSum').textContent = `${ai.length} unfinished games vs the AI. Median quit on day ${med}. ${Math.round(100*behind/ai.length)}% were behind on cities or army when they left. You = Crimson.`;
-  }
-  const rows2 = qs.map(q => Object.assign({}, q, {
+    const behind = ai.filter(q => stateOf(q) === 'Behind').length;
+    $('quitSum').textContent = `${ai.length} unfinished games vs the AI${MODE==='all'?'':' ('+modeLabel(MODE)+' only)'}. Median quit on day ${med}. ${Math.round(100*behind/ai.length)}% were behind when they left. You = Crimson.`;
+  } else { $('quitSum').textContent = ''; }
+  const rows2 = qs.filter(modeMatch).map(q => Object.assign({}, q, {
     city_diff: (q.props_red ?? 0) - (q.props_blue ?? 0),
     army_diff: (q.army_red ?? 0) - (q.army_blue ?? 0),
-    state: q.mode !== 'ai' ? 'Pass & play' : ((q.props_red < q.props_blue || q.army_red < q.army_blue * 0.8) ? 'Behind' : (q.props_red > q.props_blue && q.army_red >= q.army_blue) ? 'Ahead' : 'Even')
+    state: stateOf(q)
   }));
   sortable($('t-quits'), rows2, [
     {k:'left_at', l:'When', html:r => esc(new Date(r.left_at).toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))},
+    {k:'rules', l:'Mode', html:r => esc(modeLabel(r.rules))},
     {k:'diff', l:'Difficulty', html:r => esc(r.mode === 'ai' ? (DIFF_NAMES[r.diff] || r.diff || '—') : 'Pass & play')},
     {k:'map', l:'Map', html:r => esc(MAP_NAMES[r.map] || r.map || '—')},
     {k:'co', l:'You vs AI', html:r => esc(r.co ? `${coName(r.co.red)} vs ${coName(r.co.blue)}` : '—')},
     {k:'quit_day', l:'Day', num:1},
-    {k:'city_diff', l:'Cities', num:1, html:r => `${r.props_red ?? '—'} – ${r.props_blue ?? '—'}`},
+    {k:'city_diff', l:'Cities', num:1, html:r => isArmy(r) ? '—' : `${r.props_red ?? '—'} – ${r.props_blue ?? '—'}`},
     {k:'army_diff', l:'Army value', num:1, html:r => `${fmt(r.army_red)} – ${fmt(r.army_blue)}`},
     {k:'state', l:'State', html:r => `<b style="color:${r.state === 'Behind' ? 'var(--bad, #e06a5a)' : r.state === 'Ahead' ? 'var(--good, #5fbf7a)' : 'inherit'}">${esc(r.state)}</b>`},
     {k:'leave_kind', l:'How', html:r => esc(r.leave_kind === 'game_abandon' ? 'Started a new game' : 'Left the page')}
   ], {sort:'left_at', empty:'No unfinished games tracked yet'});
 }
 function renderMaps(){
-  const known = Object.keys(MAP_NAMES), got = Object.fromEntries(D.maps.map(r => [r.map, r]));
-  const rows = known.concat(D.maps.map(r => r.map).filter(m => !known.includes(m))).map(m => {
-    const r = got[m] || { map:m, started:0, devices:0, vs_ai:0, hot_seat:0, finished:0, ai_finished:0, ai_won:0, avg_days:null };
-    return Object.assign({}, r, { completion: r.started ? r.finished / r.started : null, win_rate: r.ai_finished ? r.ai_won / r.ai_finished : null });
-  });
+  const KNOWN = { classic:'build', isles:'build', highland:'build', delta:'build', crossing:'army' };
+  const got = Object.fromEntries((D.maps || []).map(r => [r.map, r]));   // each map is mode-specific, so one row per map
+  let rows = Object.keys(KNOWN).map(m => got[m] || { map:m, rules:KNOWN[m], started:0, devices:0, vs_ai:0, hot_seat:0, finished:0, ai_finished:0, ai_won:0, avg_days:null });
+  for (const r of (D.maps || [])) if (!KNOWN[r.map]) rows.push(r);
+  rows = rows.map(r => Object.assign({}, r, { rules: r.rules || KNOWN[r.map] || 'build', completion: r.started ? r.finished / r.started : null, win_rate: r.ai_finished ? r.ai_won / r.ai_finished : null }))
+    .filter(modeMatch);
   sortable($('t-maps'), rows, [
     {k:'map', l:'Map', html:r => `<b>${esc(MAP_NAMES[r.map] || r.map)}</b>`},
+    {k:'rules', l:'Mode', html:r => esc(modeLabel(r.rules))},
     {k:'started', l:'Games started', num:1}, {k:'devices', l:'Devices', num:1},
     {k:'vs_ai', l:'Vs AI', num:1}, {k:'hot_seat', l:'Pass & play', num:1},
     {k:'finished', l:'Finished', num:1}, {k:'completion', l:'Completion', num:1, html:r => pct(r.completion == null ? null : Math.round(100*r.completion))},
@@ -459,6 +475,7 @@ function renderGames(){
     {k:'created_at', l:'When', html:r => esc(when(r.created_at)), sv:r => r.created_at},
     {k:'display_name', l:'Player', html:r => esc(r.display_name || '—')},
     {k:'won', l:'Result', html:r => r.won ? '<b style="color:var(--good)">Win</b>' : '<b style="color:var(--bad)">Loss</b>', sv:r => r.won ? 1 : 0},
+    {k:'rules', l:'Mode', html:r => esc(modeLabel(r.rules))},
     {k:'player_co', l:'Player CO', html:r => esc(coName(r.player_co))},
     {k:'ai_co', l:'AI CO', html:r => esc(coName(r.ai_co))},
     {k:'days', l:'Days', num:1},
@@ -466,7 +483,7 @@ function renderGames(){
     {k:'score', l:'Rank', html:r => r.rank_letter ? `${rankBadge(r.rank_letter)} <span class="muted">${r.score}</span>` : '—'},
     {k:'fog', l:'Fog', html:r => r.fog ? 'On' : '—'}
   ];
-  sortable($('t-games'), D.games.recent || [], cols, {sort:'created_at', search:true, empty:'No saved games yet'});
+  sortable($('t-games'), (D.games.recent || []).filter(modeMatch), cols, {sort:'created_at', search:true, empty:'No saved games yet'});
 }
 function renderCos(){
   const el = $('t-cos');

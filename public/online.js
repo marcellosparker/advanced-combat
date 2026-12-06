@@ -104,7 +104,7 @@ const Online = (() => {
       id: G.gid, won, player_co: G.co[me], ai_co: G.co[foe], days: G.day,
       win_by: G.winBy === 'hq' || G.winBy === 'rout' ? G.winBy : null,
       rank_letter: r ? r.letter : null, score: r ? r.score : null,
-      fog: !!G.fog, luck: !!G.luck, map: G.map || 'classic',
+      fog: !!G.fog, luck: !!G.luck, map: G.map || 'classic', rules: G.rules || 'build',
       stats: { me: stat(me), ai: stat(foe), powers: { me: G.uses[me], ai: G.uses[foe] }, props: { me: propsOf(me), ai: propsOf(foe) } },
       client_version: CLIENT_VERSION
     };
@@ -127,7 +127,7 @@ const Online = (() => {
   async function onGameOver(){
     if (G && G.over && !G.trackedEnd){
       G.trackedEnd = true;
-      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : G.mode === 'online' ? G.over === G.me : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic', gid: G.gid || null, diff: G.diff || null });
+      track('game_end', { mode: G.mode, winner: G.over, won: G.mode === 'ai' ? G.over === 'red' : G.mode === 'online' ? G.over === G.me : null, days: G.day, win_by: G.winBy || null, co: G.co, fog: !!G.fog, map: G.map || 'classic', rules: G.rules || 'build', gid: G.gid || null, diff: G.diff || null });
     }
     const row = buildResult();
     if (!row) return;
