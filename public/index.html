@@ -754,21 +754,37 @@ const ARMIES = {
 };
 function placeArmy(side, coId){
   const types = ARMIES[coId] || ARMIES.vance;
+  const n = types.length;
   const blue = side === 'blue';
-  // rows nearest the centre first, then back toward the HQ; blue holds the top, red the bottom
-  const rows = blue ? [4,3,2,5,1,6] : [11,12,13,10,14,9];
-  const cols = []; for (let x=1; x<=10; x++) cols.push(x); if (!blue) cols.reverse();
+  // formation rows: nearest the centre first, then back toward the HQ
+  const rowList = blue ? [4,3,2,5,1,6] : [11,12,13,10,14,9];
+  const nRows = Math.min(rowList.length, Math.max(2, Math.ceil(n / 6)));   // always spread across at least two rows
+  const perRow = Math.ceil(n / nRows);
+  const free = (x,y) => { const t = tile(x,y); return t && t.t !== 'w' && t.t !== '~' && !TER[t.t].hq && !unitAt(x,y); };
   let i = 0;
-  for (const y of rows){
-    for (const x of cols){
-      if (i >= types.length) return;
-      const t = tile(x,y);
-      if (!t || t.t === 'w' || t.t === '~' || TER[t.t].hq || unitAt(x,y)) continue;
-      addUnit(types[i++], side, x, y);
+  for (let r = 0; r < nRows && i < n; r++){
+    const y = rowList[r];
+    const want = Math.min(perRow, n - i);
+    const start = 1 + Math.max(0, Math.floor((10 - want) / 2));            // centre the row on the board
+    const order = [];
+    for (let x = start; x <= 10; x++) order.push(x);
+    for (let x = start - 1; x >= 1; x--) order.push(x);                    // fall back outward if a centred tile is blocked
+    let placed = 0;
+    for (const x of order){
+      if (placed >= want || i >= n) break;
+      if (!free(x, y)) continue;
+      addUnit(types[i++], side, x, y); placed++;
     }
+  }
+  // spill anything that couldn't fit (e.g. around rivers) into any remaining room
+  for (let r = 0; r < rowList.length && i < n; r++){
+    const y = rowList[r];
+    for (let x = 1; x <= 10 && i < n; x++) if (free(x, y)) addUnit(types[i++], side, x, y);
   }
 }
 function setupArmies(){ placeArmy('blue', G.co.blue); placeArmy('red', G.co.red); }
+// Commanders available in ARMY mode — Nyssa (Economy) is excluded: her kit has nothing to work with here.
+const armyCOs = () => Object.keys(COS).filter(id => id !== 'mira');
 
 // ---------- VISION (fog of war) ----------
 function visFor(s){
@@ -2865,7 +2881,7 @@ function coInfo(s){
       ${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
-    if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — pick before the battle begins; each brings their own army</div><div class="coi-switch-row">${Object.keys(COS).map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
+    if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — pick before the battle begins; each brings their own army</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
   }
   h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
   modal('<h2>Commanders</h2>' + h, false, 'scroll left');
@@ -3001,11 +3017,12 @@ function pickMap(mode){
 }
 function pickCOs(mode, mapId, rules){
   rules = rules === 'army' ? 'army' : 'build';
+  const coPool = rules === 'army' ? armyCOs() : Object.keys(COS);
   const picks = {};
   const ask = (side, done) => {
     coPickSide = side;
     let h = `<h2 style="color:${SIDES[side].d}">${sideTag(side, 'big')}: choose a commander</h2><div class="grid one">`;
-    for (const id in COS) h += `<button data-co="${id}">${coCard(id)}</button>`;
+    for (const id of coPool) h += `<button data-co="${id}">${coCard(id)}</button>`;
     h += `</div><div class="row"><button id="mBack">Back</button></div>`;
     modal(h, mode === 'hot' && side === 'blue', 'scroll');
     $('card').querySelectorAll('[data-co]').forEach(b => b.onclick = () => { picks[side] = b.dataset.co; done(); });
@@ -3016,7 +3033,7 @@ function pickCOs(mode, mapId, rules){
   ask('red', () => {
     if (mode === 'online'){ closeModal(); Net.create(mapId, picks.red); return; }
     if (mode === 'hot') ask('blue', start);
-    else { const pool = Object.keys(COS).filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
+    else { const pool = coPool.filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
   });
 }
 function passScreen(){
