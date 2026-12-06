@@ -449,6 +449,11 @@ header .logoimg{margin:-6px 0 !important}
 .coi-co{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;font-weight:700;line-height:1.15}
 .coi-co small{font-weight:400;color:var(--mute);font-size:11px}
 .coi-co.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.edrow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0}
+.edlab{font-size:11px;color:var(--mute);width:40px;flex:none;text-transform:uppercase;letter-spacing:.04em}
+.edbtn{padding:5px 9px;border-radius:7px;border:1px solid #2a180a;background:#5c3b20;color:#fff;cursor:pointer;font-size:12px;font-weight:600;min-height:0}
+.edbtn.on{background:var(--acc);color:#2a180a;border-color:#2a180a;box-shadow:0 0 0 1px var(--acc)}
+.edcount{font-size:12px;color:var(--mute);margin-top:4px}
 .coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0;padding-top:4px}
 .coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:5px}
 .coi-army .shield{height:1.35em}
@@ -1576,6 +1581,7 @@ function updatePanel(){
 }
 function updatePanelInner(){
   if (!G) return;
+  if (G.mode === 'edit'){ editPanel(); return; }
   const np = typeof Net !== 'undefined' ? Net.panelFor() : null;
   if (np){ setPanel(np.html, np.btns); return; }
   if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'Results', c:'pri', f:() => { const lr = lastResult(); showVictory(lr && lr.at === G.resultAt ? lr : resultData(), true); }}, {l:'New game', f:openMenu}]); return; }
@@ -1711,6 +1717,7 @@ async function commit(fn){
   save(); refresh();
 }
 function onTap(x, y){
+  if (G && G.mode === 'edit'){ editTap(x,y); return; }
   if (!G || busy || G.over || isAI(G.turn)) return;
   if (G.mode === 'online' && (G.turn !== G.me || G.status !== 'active' || G.sending)) return;
   let u = unitAt(x,y); const t = tile(x,y);
@@ -2902,6 +2909,108 @@ function switchCo(side, id){
   G.meter[side] = 0; G.power[side] = null;
   save(); refresh(); coInfo(side);
 }
+// ---------- MAP BUILDER (authoring tool) ----------
+// A sandbox for designing maps and armies: paint terrain, drop units for either side, test with Play,
+// and Export the data (rows + units + owners) to bake into the game. Drafts persist in localStorage.
+let ED = null;
+const MAP_DRAFT_KEY = 'advcombat.mapdraft';
+const ED_TILES = [['.','Plain'],['f','Forest'],['m','Mountain'],['=','Road'],['b','Bridge'],['~','River'],['w','Sea'],['c','City'],['F','Factory'],['H','Castle']];
+function uuidish(){ return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);}); }
+function blankTiles(ch){ const T=[]; for(let y=0;y<H;y++){ const row=[]; for(let x=0;x<W;x++) row.push({t:ch||'.',owner:null,cap:20,capBy:null}); T.push(row);} return T; }
+function openBuilder(){
+  closeModal();
+  ROWS = MAPS.classic.rows;
+  G = {mode:'edit', rules:'army', co:{red:'vance', blue:'bruna'}, map:'custom', fog:false, luck:false,
+       day:1, turn:'red', funds:{red:0,blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+       tiles:[], units:[], nextId:1, over:null, begun:false, seed:1};
+  for (let y=0; y<H; y++){
+    const row = [];
+    for (let x=0; x<W; x++){ const ch = ROWS[y][x]; let owner = null; if (ch==='F'||ch==='H') owner = y<8?'blue':'red'; row.push({t:ch, owner, cap:20, capBy:null}); }
+    G.tiles.push(row);
+  }
+  ED = {tool:'tile', tile:'.', unit:'rifle', side:'blue'};
+  ui = {mode:'edit'};
+  resize(); editPanel(); render();
+}
+function editTap(x,y){
+  if (!inb(x,y) || !ED) return;
+  const t = tile(x,y);
+  if (ED.tool === 'erase'){
+    const u = unitAt(x,y);
+    if (u) G.units = G.units.filter(z => z !== u);
+    else { t.t = '.'; t.owner = null; t.cap = 20; t.capBy = null; }
+  } else if (ED.tool === 'unit'){
+    const ex = unitAt(x,y); if (ex) G.units = G.units.filter(z => z !== ex);
+    addUnit(ED.unit, ED.side, x, y);
+  } else {
+    t.t = ED.tile;
+    t.owner = (ED.tile === 'F' || ED.tile === 'H') ? ED.side : null;
+    t.cap = 20; t.capBy = null;
+  }
+  render(); editPanel();
+}
+function edBtn(on, attr, val, label){ return `<button class="edbtn${on?' on':''}" data-${attr}="${val}">${label}</button>`; }
+function editPanel(){
+  const painting = ED.tool==='tile' ? TER[ED.tile].n : ED.tool==='unit' ? SIDES[ED.side].n+' '+U[ED.unit].n : 'Erase';
+  let h = `<div class="edrow"><span class="edlab">Side</span>${edBtn(ED.side==='blue','side','blue','Azure')}${edBtn(ED.side==='red','side','red','Crimson')}</div>`;
+  h += `<div class="edrow"><span class="edlab">Tiles</span>${ED_TILES.map(([c,n]) => edBtn(ED.tool==='tile'&&ED.tile===c,'tile',c,n)).join('')}</div>`;
+  h += `<div class="edrow"><span class="edlab">Units</span>${ORDER.map(k => edBtn(ED.tool==='unit'&&ED.unit===k,'unit',k,U[k].n)).join('')}${edBtn(ED.tool==='erase','erase','1','Erase')}</div>`;
+  const cb = G.units.filter(u=>u.side==='blue').length, cr = G.units.filter(u=>u.side==='red').length;
+  h += `<div class="edcount">Brush: <b>${painting}</b> · Azure ${cb} · Crimson ${cr} units · tap a cell to apply</div>`;
+  $('info').innerHTML = h;
+  $('info').querySelectorAll('[data-side]').forEach(b => b.onclick = () => { ED.side = b.dataset.side; editPanel(); });
+  $('info').querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { ED.tool='tile'; ED.tile=b.dataset.tile; editPanel(); });
+  $('info').querySelectorAll('[data-unit]').forEach(b => b.onclick = () => { ED.tool='unit'; ED.unit=b.dataset.unit; editPanel(); });
+  $('info').querySelectorAll('[data-erase]').forEach(b => b.onclick = () => { ED.tool='erase'; editPanel(); });
+  const bar = $('btns'); bar.innerHTML = '';
+  const mk = (l,f,c) => { const e = document.createElement('button'); e.textContent = l; if (c) e.className = c; e.onclick = f; bar.appendChild(e); };
+  mk('▶ Play', edPlay, 'pri');
+  mk('Export', edExport);
+  mk('Save', edSaveDraft);
+  mk('Load', edLoadDraft);
+  mk('Clear units', () => { G.units = []; render(); editPanel(); });
+  mk('Menu', openMenu);
+}
+function edSnapshot(){
+  const rows = G.tiles.map(r => r.map(c => c.t).join(''));
+  const owners = []; for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const c = G.tiles[y][x]; if (c.owner) owners.push([x,y,c.owner]); }
+  const units = G.units.map(u => ({type:u.type, side:u.side, x:u.x, y:u.y}));
+  return {rows, owners, units};
+}
+function applyDesign(d){
+  G.tiles = blankTiles('.');
+  for (let y=0;y<H;y++){ const s = d.rows && d.rows[y] || ''; for (let x=0;x<W;x++){ const ch = s[x] || '.'; G.tiles[y][x].t = TER[ch] ? ch : '.'; } }
+  for (const [x,y,side] of (d.owners||[])) if (inb(x,y)) G.tiles[y][x].owner = side;
+  G.units = []; G.nextId = 1;
+  for (const u of (d.units||[])) if (inb(u.x,u.y) && U[u.type]) addUnit(u.type, u.side==='red'?'red':'blue', u.x, u.y);
+  render(); editPanel();
+}
+function edPlay(){
+  if (!G.units.some(u=>u.side==='red') || !G.units.some(u=>u.side==='blue')){ toast('Add units for both sides first'); return; }
+  try { localStorage.setItem(MAP_DRAFT_KEY, JSON.stringify(edSnapshot())); } catch(e){}   // keep the design recoverable
+  ED = null;
+  G.mode = 'ai'; G.rules = 'army'; G.diff = settings.diff || 'normal';
+  G.day = 1; G.turn = 'red'; G.over = null; G.begun = false;
+  G.funds = {red:0,blue:0}; G.meter = {red:0,blue:0}; G.uses = {red:0,blue:0}; G.power = {red:null,blue:null};
+  G.gid = uuidish(); G.seed = Date.now() % 2147483647; rngState = G.seed;
+  for (const u of G.units){ u.acted = false; u.hp = u.hp || 100; }
+  ui = {mode:'idle'};
+  save(); refresh(); startTurn(true);
+  toast('Testing your map vs AI — Menu › Map builder to keep editing');
+}
+function edExport(){
+  const txt = JSON.stringify(edSnapshot());
+  modal(`<h2>Export map</h2><p>Copy this and paste it to me — I’ll bake it in as an official map.</p><textarea id="edOut" readonly style="width:100%;height:240px;font-family:monospace;font-size:12px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)">${txt.replace(/</g,'&lt;')}</textarea><div class="row"><button class="pri" id="edCopy">Copy to clipboard</button><button id="mClose">Close</button></div>`, false, 'scroll');
+  $('edCopy').onclick = () => { try { navigator.clipboard.writeText(txt); toast('Copied'); } catch(e){ const a=$('edOut'); a.focus(); a.select(); toast('Select all & copy'); } };
+  $('mClose').onclick = () => { closeModal(); if (G && G.mode==='edit') editPanel(); };
+}
+function edSaveDraft(){ try { localStorage.setItem(MAP_DRAFT_KEY, JSON.stringify(edSnapshot())); toast('Draft saved'); } catch(e){ toast('Couldn’t save'); } }
+function edLoadDraft(){
+  let d; try { d = JSON.parse(localStorage.getItem(MAP_DRAFT_KEY) || 'null'); } catch(e){}
+  if (!d){ toast('No saved draft'); return; }
+  applyDesign(d); toast('Draft loaded');
+}
+
 function pendingCaptures(s){ return G.units.filter(u => u.side === s && !u.acted && canCapture(u) && tile(u.x,u.y).capBy === u.id); }
 function confirmEnd(){
   if (G.units.every(u => u.side !== G.turn || u.acted)) tipDone('end');
@@ -2955,6 +3064,7 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
+  <div class="row"><button id="mBuild">Map builder</button></div>
   <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}${G && G.mode === 'online' && !G.over && G.status === 'active' ? '<button id="mResign">Resign</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   if ($('mResign')) $('mResign').onclick = () => Net.confirmResign();
   if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
@@ -2970,6 +3080,7 @@ function openMenu(){
   $('mBoard').onclick = () => Online.openLeaderboard();
   $('mHist').onclick = () => Online.openHistory();
   $('mFb').onclick = () => Online.openFeedback();
+  $('mBuild').onclick = () => { closeModal(); openBuilder(); };
   if ($('mClose')) $('mClose').onclick = closeModal;
 }
 // Map picker: a small painted-colour minimap of each map with its name and a one-line description.
