@@ -3102,7 +3102,7 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
-  <div class="row"><button id="mBuild">Map builder</button></div>
+  ${(typeof Online !== 'undefined' && Online.isAdmin && Online.isAdmin()) ? '<div class="row"><button id="mBuild">Map builder</button></div>' : ''}
   <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}${G && G.mode === 'online' && !G.over && G.status === 'active' ? '<button id="mResign">Resign</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   if ($('mResign')) $('mResign').onclick = () => Net.confirmResign();
   if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
@@ -3118,7 +3118,7 @@ function openMenu(){
   $('mBoard').onclick = () => Online.openLeaderboard();
   $('mHist').onclick = () => Online.openHistory();
   $('mFb').onclick = () => Online.openFeedback();
-  $('mBuild').onclick = () => { closeModal(); openBuilder(); };
+  if ($('mBuild')) $('mBuild').onclick = () => { closeModal(); openBuilder(); };
   if ($('mClose')) $('mClose').onclick = closeModal;
 }
 // Map picker: a small painted-colour minimap of each map with its name and a one-line description.

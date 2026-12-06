@@ -11,7 +11,11 @@ const Online = (() => {
   const sb = configured ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   }) : null;
-  let session = null, profile = null;
+  let session = null, profile = null, adminFlag = false;
+  async function refreshAdmin(){
+    if (!configured || !session){ adminFlag = false; return; }
+    try { const { data } = await sb.rpc('is_admin'); adminFlag = !!data; } catch(e){ adminFlag = false; }
+  }
   const PENDING_KEY = 'advcombat.pendingResults', DEVICE_KEY = 'advcombat.device';
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
@@ -335,7 +339,7 @@ const Online = (() => {
     const { data } = await sb.auth.getSession();
     session = data.session;
     track('session_start', Object.assign({ screen: innerWidth + 'x' + innerHeight, resumed: !!(G && G.day > 1) }, visitSource()));
-    await loadProfile(); renderChip();
+    await loadProfile(); renderChip(); await refreshAdmin();
     if (signedIn()) { const n = await flushPending(); if (n) toast(`${n} saved result${n===1?'':'s'} uploaded`); }
     if (typeof Net !== 'undefined') Net.onAuth();
     sb.auth.onAuthStateChange(async (event, s) => {
@@ -344,7 +348,7 @@ const Online = (() => {
       if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
         // defer: Supabase recommends not awaiting other calls inside this callback
         setTimeout(async () => {
-          await loadProfile(); renderChip();
+          await loadProfile(); renderChip(); await refreshAdmin();
           if (event === 'SIGNED_IN') { const n = await flushPending(); if (n) toast(`${n} saved result${n===1?'':'s'} uploaded`); }
           if (typeof Net !== 'undefined') Net.onAuth();
         }, 0);
@@ -352,7 +356,8 @@ const Online = (() => {
     });
   }
   return { configured, track, init, openAccount, openHistory, openLeaderboard, openFeedback, onGameOver, signedIn,
-    client: () => sb, userId: () => (session && session.user ? session.user.id : null), myName: () => (profile ? profile.display_name : null) };
+    client: () => sb, userId: () => (session && session.user ? session.user.id : null), myName: () => (profile ? profile.display_name : null),
+    isAdmin: () => adminFlag };
 })();
 document.getElementById('acctBtn').onclick = () => Online.openAccount();
 const fbBtn = document.getElementById('fbBtn'); if (fbBtn) fbBtn.onclick = () => Online.openFeedback();
