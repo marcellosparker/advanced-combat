@@ -444,11 +444,12 @@ header .logoimg{margin:-6px 0 !important}
 .coi:first-of-type{padding-top:2px}
 .coi-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
 .coi-switch{margin:8px 0 2px}
-.coi-switch-cap{font-size:12px;color:var(--mute);margin-bottom:6px}
-.coi-switch-row{display:flex;flex-wrap:wrap;gap:6px}
-.coi-co{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;font-weight:700;line-height:1.15}
-.coi-co small{font-weight:400;color:var(--mute);font-size:11px}
-.coi-co.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.coi-switch-cap{font-size:12px;color:#6e4a28;margin-bottom:6px}
+.coi-switch-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.coi-co{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:8px;border:1px solid #2a180a;background:#efdcae;color:#4a2e14;cursor:pointer;font-weight:700;line-height:1.15}
+.coi-co small{font-weight:600;color:#8a5a2c;font-size:11px}
+.card.scroll .coi-co.on{background:var(--acc);border-color:#2a180a;box-shadow:0 0 0 1px var(--acc)}
+.card.scroll .coi-co.on small{color:#5c3b1a}
 .edrow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0}
 .edlab{font-size:11px;color:inherit;opacity:.7;width:40px;flex:none;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
 .edbtn{padding:5px 9px;border-radius:7px;border:1px solid #2a180a;background:#5c3b20;color:#fff;cursor:pointer;font-size:12px;font-weight:600;min-height:0}
@@ -2913,21 +2914,19 @@ function coCard(id){
   return `<span style="display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;align-self:stretch"><span style="display:flex;flex-direction:column;gap:2px;text-align:left;flex:1;min-width:0"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span>${avatarBox(id, coPickSide, 'idle', 68)}</span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
 }
 function coInfo(s){
-  let h = '';
-  for (const side of ['red','blue']){
-    const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
-    const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
-    h += `<section class="coi">
+  const side = (s === 'red' || s === 'blue') ? s : G.turn;
+  const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
+  const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
+  let h = `<section class="coi">
       <div class="coi-head">
         <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span><p class="coi-d2d">${c.d2d}</p></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
       ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
       ${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
-    if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — before the battle begins${G.fixedArmy ? '; the army is fixed on this map (passives &amp; power only)' : '; each brings their own army'}</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
-  }
-  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
-  modal('<h2>Commanders</h2>' + h, false, 'scroll left');
+  if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — before the battle begins${G.fixedArmy ? '; the army is fixed on this map (passives &amp; power only)' : '; each brings their own army'}</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
+  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until this side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
+  modal(`<h2>${SIDES[side].n} Commander</h2>` + h, false, 'scroll left');
   $('card').querySelectorAll('.coi-co').forEach(b => b.onclick = () => switchCo(b.dataset.side, b.dataset.coid));
   $('mClose').onclick = closeModal;
 }
