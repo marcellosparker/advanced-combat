@@ -443,6 +443,18 @@ header .logoimg{margin:-6px 0 !important}
 .coi{text-align:left;padding:12px 0 10px;border-bottom:1.5px solid #c9a26a}
 .coi:first-of-type{padding-top:2px}
 .coi-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.coi-switch{margin:8px 0 2px}
+.coi-switch-cap{font-size:12px;color:#6e4a28;margin-bottom:6px}
+.coi-switch-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.coi-co{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border-radius:8px;border:1px solid #2a180a;background:#efdcae;color:#4a2e14;cursor:pointer;font-weight:700;line-height:1.15}
+.coi-co small{font-weight:600;color:#8a5a2c;font-size:11px}
+.card.scroll .coi-co.on{background:var(--acc);border-color:#2a180a;box-shadow:0 0 0 1px var(--acc)}
+.card.scroll .coi-co.on small{color:#5c3b1a}
+.edrow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:3px 0}
+.edlab{font-size:11px;color:inherit;opacity:.7;width:40px;flex:none;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+.edbtn{padding:5px 9px;border-radius:7px;border:1px solid #2a180a;background:#5c3b20;color:#fff;cursor:pointer;font-size:12px;font-weight:600;min-height:0}
+.edbtn.on{background:var(--acc);color:#2a180a;border-color:#2a180a;box-shadow:0 0 0 1px var(--acc)}
+.edcount{font-size:12px;color:inherit;opacity:.85;margin-top:4px}
 .coi-lock{display:flex;flex-direction:column;gap:1px;min-width:0;padding-top:4px}
 .coi-army{font-family:var(--crest);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:5px}
 .coi-army .shield{height:1.35em}
@@ -650,9 +662,10 @@ let G = null, ui = {mode:'idle'}, busy = false;
 if (!window.Sound) window.Sound = { play(){}, attack(){}, impact(){}, steps(){}, setSound(){}, setMusic(){}, duck(){}, stopMusic(){}, battleStart(){}, battleStop(){} };
 const SND = window.Sound;
 let settings = {luck:true, fog:false, anim:true, sound:true, music:true};
-try { const st = JSON.parse(localStorage.getItem('advcombat.settings') || 'null'); if (st) Object.assign(settings, {diff:'normal'}, st); } catch(e){}
-if (!settings.diff) settings.diff = 'easy';
-if (settings.tips == null) settings.tips = settings.diff === 'easy';   // first-game tips: on for new players   // first-time players start on Easy; returning players keep the AI they know (Normal)
+let hadSettings = false;
+try { const st = JSON.parse(localStorage.getItem('advcombat.settings') || 'null'); if (st) { Object.assign(settings, {diff:'normal'}, st); hadSettings = true; } } catch(e){}
+if (!settings.diff) settings.diff = 'normal';   // AI difficulty defaults to Normal
+if (settings.tips == null) settings.tips = !hadSettings;   // first-game tips: on for first-time players
 const saveSettings = () => { try { localStorage.setItem('advcombat.settings', JSON.stringify(settings)); } catch(e){} };
 SND.setSound(settings.sound); SND.setMusic(settings.music);
 let rngState = 1;
@@ -695,27 +708,47 @@ function stat(s){
   if (!G.stats[s]) G.stats[s] = {built:0, spent:0, destroyed:0, lost:0, dmg:0, captures:0, earned:0, repairs:0};
   return G.stats[s];
 }
-function newGame(mode, luck, fog, co, mapId){
+function newGame(mode, luck, fog, co, mapId, rules){
   if (settings.music) SND.setMusic(true);
-  mapId = MAPS[mapId] ? mapId : 'classic';
-  ROWS = MAPS[mapId].rows;
-  G = {mode, luck, fog, co, map:mapId, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);})), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+  rules = rules === 'army' ? 'army' : 'build';
+  const army = rules === 'army';
+  let am = null;
+  if (army){
+    mapId = ARMY_MAPS[mapId] ? mapId : DEFAULT_ARMY_MAP;
+    am = ARMY_MAPS[mapId];
+    ROWS = am.rows || MAPS[am.terrain || 'classic'].rows;
+  } else {
+    mapId = MAPS[mapId] ? mapId : 'classic';
+    ROWS = MAPS[mapId].rows;
+  }
+  G = {mode, luck, fog, co, map:mapId, rules, fixedArmy: !!(am && am.fixed), begun:false, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);})), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
        tiles:[], units:[], nextId:1, over:null, seed:(Date.now() % 2147483647)};
   rngState = G.seed;
   for (let y=0; y<H; y++){
     const row = [];
     for (let x=0; x<W; x++){
-      const ch = ROWS[y][x];
+      let ch = ROWS[y][x];
+      // ARMY mode strips economy: factories become plain ground, cities become forest; only the HQ (castle) remains.
+      if (army){ if (ch === 'F') ch = '.'; else if (ch === 'c') ch = 'f'; }
       let owner = null;
       if (ch==='F' || ch==='H') owner = y < 8 ? 'blue' : 'red';
       row.push({t:ch, owner, cap:20, capBy:null});
     }
     G.tiles.push(row);
   }
-  const M = MAPS[mapId];
-  for (const [x,y] of M.start.blue){
-    addUnit('rifle','blue',x,y);
-    if (M.how === 'rot') addUnit('rifle','red',W-1-x,H-1-y); else addUnit('rifle','red',x,H-1-y);
+  if (army){
+    if (am.fixed){
+      for (const [x,y,side] of (am.owners || [])) if (inb(x,y)) G.tiles[y][x].owner = side;
+      for (const u of (am.units || [])) if (inb(u.x,u.y) && U[u.type]) addUnit(u.type, u.side, u.x, u.y);
+    } else {
+      setupArmies();
+    }
+  } else {
+    const M = MAPS[mapId];
+    for (const [x,y] of M.start.blue){
+      addUnit('rifle','blue',x,y);
+      if (M.how === 'rot') addUnit('rifle','red',W-1-x,H-1-y); else addUnit('rifle','red',x,H-1-y);
+    }
   }
   ui = {mode:'idle'};
   startTurn(true);
@@ -724,6 +757,77 @@ function addUnit(type, side, x, y){
   const u = {id:G.nextId++, type, side, x, y, hp:100, acted:false};
   G.units.push(u); return u;
 }
+
+// ---------- ARMY MODE: preset armies ----------
+// Each commander fields a fixed force tuned to their strengths (no building, no healing from terrain).
+// Ordered front-line first; placeArmy fills the row nearest the centre first, then back toward the HQ.
+// Every roster carries at least one capturing unit (Footman/Pikeman) so the castle can be taken.
+const ARMIES = {
+  vance: ['tank','tank','flak','scout','gunship','howitzer','rifle','rifle','rocket'],            // Balanced: a bit of everything
+  bruna: ['tank','tank','heavy','scout','scout','rocket','rocket'],                               // Cavalry: knights, riders, a golem
+  ash:   ['tank','tank','flak','rifle','rocket','howitzer','howitzer','howitzer'],                // Artillery: catapults behind a screen
+  mira:  ['tank','tank','flak','scout','scout','rifle','rifle','rifle','rocket','rocket','howitzer'], // Economy: the largest force by count
+  rook:  ['heavy','tank','tank','flak','rocket','rocket'],                                        // Defense: few, durable units
+  sable: ['rifle','rifle','rifle','rifle','rifle','rifle','tank','scout','flak','rocket','rocket','rocket','rocket','howitzer'] // Infantry: a swarm
+};
+function placeArmy(side, coId){
+  const types = ARMIES[coId] || ARMIES.vance;
+  const n = types.length;
+  const blue = side === 'blue';
+  // formation rows: nearest the centre first, then back toward the HQ
+  const rowList = blue ? [4,3,2,5,1,6] : [11,12,13,10,14,9];
+  const nRows = Math.min(rowList.length, Math.max(2, Math.ceil(n / 6)));   // always spread across at least two rows
+  const perRow = Math.ceil(n / nRows);
+  const free = (x,y) => { const t = tile(x,y); return t && t.t !== 'w' && t.t !== '~' && !TER[t.t].hq && !unitAt(x,y); };
+  let i = 0;
+  for (let r = 0; r < nRows && i < n; r++){
+    const y = rowList[r];
+    const want = Math.min(perRow, n - i);
+    const start = 1 + Math.max(0, Math.floor((10 - want) / 2));            // centre the row on the board
+    const order = [];
+    for (let x = start; x <= 10; x++) order.push(x);
+    for (let x = start - 1; x >= 1; x--) order.push(x);                    // fall back outward if a centred tile is blocked
+    let placed = 0;
+    for (const x of order){
+      if (placed >= want || i >= n) break;
+      if (!free(x, y)) continue;
+      addUnit(types[i++], side, x, y); placed++;
+    }
+  }
+  // spill anything that couldn't fit (e.g. around rivers) into any remaining room
+  for (let r = 0; r < rowList.length && i < n; r++){
+    const y = rowList[r];
+    for (let x = 1; x <= 10 && i < n; x++) if (free(x, y)) addUnit(types[i++], side, x, y);
+  }
+}
+function setupArmies(){ placeArmy('blue', G.co.blue); placeArmy('red', G.co.red); }
+// Commanders available in ARMY mode — Nyssa (Economy) is excluded: her kit has nothing to work with here.
+const armyCOs = () => Object.keys(COS).filter(id => id !== 'mira');
+
+// ARMY-mode maps. `fixed:false` maps use the chosen commander's roster (placeArmy on the given terrain).
+// `fixed:true` maps are authored scenarios: their own terrain + exact unit placements for both sides,
+// identical whoever you pick (commander only changes passives/powers).
+const DEFAULT_ARMY_MAP = 'crossing';
+const ARMY_MAPS = {
+  crossing: { name:'The Crossing', blurb:'A fixed-army clash across the rivers.', fixed:true,
+    rows:["ww.........w","w....H.....w","w....=.....w",".....=......",".....=......",".....=.~~...","..~~~b~~....",".....==.....",".....==.....","....~~b~~~..","...~~.=.....","......=.....","....====....","w.f...=..f.w","w.....H....w","w.........ww"],
+    owners:[[5,1,'blue'],[6,14,'red']],
+    units:[
+      {type:'gunship',side:'blue',x:2,y:2},{type:'gunship',side:'blue',x:1,y:2},{type:'gunship',side:'blue',x:8,y:2},{type:'gunship',side:'blue',x:9,y:2},
+      {type:'howitzer',side:'blue',x:3,y:2},{type:'howitzer',side:'blue',x:4,y:2},{type:'howitzer',side:'blue',x:6,y:2},{type:'howitzer',side:'blue',x:7,y:2},
+      {type:'heavy',side:'blue',x:3,y:3},{type:'heavy',side:'blue',x:7,y:3},{type:'tank',side:'blue',x:4,y:3},{type:'tank',side:'blue',x:6,y:3},
+      {type:'scout',side:'blue',x:1,y:3},{type:'scout',side:'blue',x:9,y:3},{type:'flak',side:'blue',x:2,y:3},{type:'flak',side:'blue',x:8,y:3},
+      {type:'rocket',side:'blue',x:1,y:4},{type:'rocket',side:'blue',x:9,y:4},
+      {type:'rifle',side:'blue',x:2,y:4},{type:'rifle',side:'blue',x:3,y:4},{type:'rifle',side:'blue',x:4,y:4},{type:'rifle',side:'blue',x:6,y:4},{type:'rifle',side:'blue',x:7,y:4},{type:'rifle',side:'blue',x:8,y:4},
+      {type:'flak',side:'red',x:9,y:12},{type:'flak',side:'red',x:3,y:12},
+      {type:'gunship',side:'red',x:10,y:13},{type:'gunship',side:'red',x:9,y:13},{type:'gunship',side:'red',x:3,y:13},{type:'gunship',side:'red',x:2,y:13},
+      {type:'howitzer',side:'red',x:8,y:13},{type:'howitzer',side:'red',x:7,y:13},{type:'howitzer',side:'red',x:5,y:13},{type:'howitzer',side:'red',x:4,y:13},
+      {type:'heavy',side:'red',x:4,y:12},{type:'heavy',side:'red',x:8,y:12},{type:'tank',side:'red',x:5,y:12},{type:'tank',side:'red',x:7,y:12},
+      {type:'scout',side:'red',x:2,y:12},{type:'scout',side:'red',x:10,y:12},{type:'rocket',side:'red',x:2,y:11},{type:'rocket',side:'red',x:10,y:11},
+      {type:'rifle',side:'red',x:3,y:11},{type:'rifle',side:'red',x:4,y:11},{type:'rifle',side:'red',x:5,y:11},{type:'rifle',side:'red',x:7,y:11},{type:'rifle',side:'red',x:8,y:11},{type:'rifle',side:'red',x:9,y:11}
+    ] }
+};
+function armyMapUnits(mapId, side){ const m = ARMY_MAPS[mapId]; return m && m.fixed ? (m.units||[]).filter(u => u.side === side).length : null; }
 
 // ---------- VISION (fog of war) ----------
 function visFor(s){
@@ -906,13 +1010,14 @@ async function activate(s, k){
 function startTurn(first){
   const s = G.turn;
   G.power[s] = null;
-  const inc = Math.round(income(s) * (isAI(s) ? aiDiff().income : 1));
+  const army = G.rules === 'army';
+  const inc = army ? 0 : Math.round(income(s) * (isAI(s) ? aiDiff().income : 1));
   G.funds[s] += inc; stat(s).earned += inc;
   for (const u of G.units){
     if (u.side !== s) continue;
     u.acted = false;
     const t = tile(u.x,u.y);
-    if (!U[u.type].air && t.owner === s && TER[t.t].prop && u.hp < 100){
+    if (!army && !U[u.type].air && t.owner === s && TER[t.t].prop && u.hp < 100){
       const h = Math.min(20, 100 - u.hp);
       const cost = Math.ceil(h/10) * U[u.type].cost / 10;
       if (G.funds[s] >= cost){ G.funds[s] -= cost; u.hp += h; stat(s).repairs += cost; }
@@ -928,6 +1033,7 @@ function startTurn(first){
 }
 function endTurn(){
   if (G.over) return;
+  G.begun = true;   // once a turn is ended, commanders are locked for the rest of the game
   G.turn = other(G.turn);
   if (G.turn === 'red') G.day++;
   startTurn(false);
@@ -1468,7 +1574,7 @@ function renderCoBar(){
     h += `<div class="co ${G.turn===s?'turn':''} ${G.power[s]?'pw':''}" data-s="${s}">${avatarBox(G.co[s], s, G.power[s] ? 'power' : 'idle', 56)}<div class="col"><div class="top"><span class="nm">${c.n}</span><span class="tg">${G.power[s] ? '⚡ ' + c[G.power[s]].n : c.tag}</span></div>${meterHTML(s)}</div></div>`;
   }
   const t = G.turn;
-  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span><span class="ggold" title="${SIDES[t].n}’s gold"><img class="gshield" src="/shield-${t}.webp" alt="${SIDES[t].n}">${G.funds[t].toLocaleString()} G</span></div>`;
+  const mid = `<div class="gstat" aria-live="polite"><span class="gday">Day ${G.day}</span>${G.rules === 'army' ? '' : `<span class="ggold" title="${SIDES[t].n}’s gold"><img class="gshield" src="/shield-${t}.webp" alt="${SIDES[t].n}">${G.funds[t].toLocaleString()} G</span>`}</div>`;
   const parts = h.split('</div><div class="co ');
   $('coBar').innerHTML = parts.length === 2 ? parts[0] + '</div>' + mid + '<div class="co ' + parts[1] : h + mid;
   $('coBar').querySelectorAll('.co:not(.waitco)').forEach(el => el.onclick = () => coInfo(el.dataset.s));
@@ -1513,6 +1619,7 @@ function updatePanel(){
 }
 function updatePanelInner(){
   if (!G) return;
+  if (G.mode === 'edit'){ editPanel(); return; }
   const np = typeof Net !== 'undefined' ? Net.panelFor() : null;
   if (np){ setPanel(np.html, np.btns); return; }
   if (G.over){ setPanel(`<b>${sideTag(G.over)} wins.</b>`, [{l:'Results', c:'pri', f:() => { const lr = lastResult(); showVictory(lr && lr.at === G.resultAt ? lr : resultData(), true); }}, {l:'New game', f:openMenu}]); return; }
@@ -1521,7 +1628,9 @@ function updatePanelInner(){
   if (ui.mode === 'idle'){
     const s = G.turn, c = coOf(s);
     const ready = G.units.filter(u => u.side===s && !u.acted).length;
-    let html = ui.info || `Tap a unit to move it, or an empty factory to build. <b>${ready}</b> unit${ready===1?'':'s'} ready · income ${income(s).toLocaleString()} G.`;
+    let html = ui.info || (G.rules === 'army'
+      ? `Move your units. Take the enemy castle or wipe out their army. <b>${ready}</b> unit${ready===1?'':'s'} ready.`
+      : `Tap a unit to move it, or an empty factory to build. <b>${ready}</b> unit${ready===1?'':'s'} ready · income ${income(s).toLocaleString()} G.`);
     const pcn = ui.info ? 0 : pendingCaptures(s).length;
     if (pcn) html += `<br><span class="capwarn">⚑ ${pcn} capture${pcn>1?'s':''} still to finish — tap the flagged unit${pcn>1?'s':''} and choose Capture.</span>`;
     const btns = [];
@@ -1581,7 +1690,7 @@ const TIPS = {
   income:  {t:'Gold wins wars', d:'More cities means more gold, and more gold means a bigger army. Grab the neutral cities first, then take the enemy’s.', ok:1}
 };
 function tipFor(){
-  if (!G || G.over || G.mode !== 'ai' || !settings.tips || busy || isAI(G.turn) || !$('modal').classList.contains('hide')) return null;
+  if (!G || G.over || G.mode !== 'ai' || G.rules === 'army' || !settings.tips || busy || isAI(G.turn) || !$('modal').classList.contains('hide')) return null;
   const s = G.turn, want = [];
   const ready = G.units.filter(u => u.side === s && !u.acted);
   if (ui.mode === 'idle'){
@@ -1646,6 +1755,7 @@ async function commit(fn){
   save(); refresh();
 }
 function onTap(x, y){
+  if (G && G.mode === 'edit'){ editTap(x,y); return; }
   if (!G || busy || G.over || isAI(G.turn)) return;
   if (G.mode === 'online' && (G.turn !== G.me || G.status !== 'active' || G.sending)) return;
   let u = unitAt(x,y); const t = tile(x,y);
@@ -2799,27 +2909,146 @@ function openBuild(x,y){
   $('mClose').onclick = closeModal;
 }
 let coPickSide = 'red';
+let pickRules = 'army';   // ARMY is the default game mode
 function coCard(id){
   const c = COS[id];
   return `<span style="display:flex;gap:12px;align-items:center;justify-content:space-between;width:100%;align-self:stretch"><span style="display:flex;flex-direction:column;gap:2px;text-align:left;flex:1;min-width:0"><span>${c.n} <small>· ${c.tag}</small></span><small>${c.d2d}</small></span>${avatarBox(id, coPickSide, 'idle', 68)}</span><small><b>${c.cop.n}</b>: ${c.cop.d}</small><small><b>${c.scop.n}</b>: ${c.scop.d}</small>`;
 }
 function coInfo(s){
-  let h = '';
-  for (const side of ['red','blue']){
-    const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
-    const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
-    h += `<section class="coi">
+  const side = (s === 'red' || s === 'blue') ? s : G.turn;
+  const c = coOf(side), full = Math.ceil(powerCost(side,'scop')), m = Math.floor(G.meter[side]);
+  const pw = k => `<div class="coi-pw"><b>${c[k].n}</b> <span class="coi-cost">${Math.ceil(powerCost(side,k)).toLocaleString()} charge</span><div>${c[k].d}</div></div>`;
+  let h = `<section class="coi">
       <div class="coi-head">
         <div class="coi-lock"><span class="coi-army" style="color:${SIDES[side].d}">${sideTag(side)}</span><span class="coi-nl"><span class="coi-name">${c.n}</span> <span class="coi-tag">· ${c.tag}</span></span><p class="coi-d2d">${c.d2d}</p></div>${avatarBox(G.co[side], side, G.power[side]?'power':'idle', 84)}</div>
       ${G.power[side] ? `<div class="coi-active">${c[G.power[side]].n} active</div>` : ''}
       ${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
-  }
-  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
-  modal('<h2>Commanders</h2>' + h, false, 'scroll left');
+  if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — before the battle begins${G.fixedArmy ? '; the army is fixed on this map (passives &amp; power only)' : '; each brings their own army'}</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
+  h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until this side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
+  modal(`<h2>${SIDES[side].n} Commander</h2>` + h, false, 'scroll left');
+  $('card').querySelectorAll('.coi-co').forEach(b => b.onclick = () => switchCo(b.dataset.side, b.dataset.coid));
   $('mClose').onclick = closeModal;
 }
+// A player may swap commander (and the army that comes with it) from the details screen, but only in ARMY mode
+// before that side has moved or ended a turn. Not offered for AI or online opponents.
+function canSwitchCo(side){
+  return !!G && G.rules === 'army' && !G.over && !G.begun && G.day === 1 && G.mode !== 'online'
+    && !isAI(side) && !G.units.some(u => u.side === side && u.acted);
+}
+function switchCo(side, id){
+  if (!canSwitchCo(side) || !COS[id] || G.co[side] === id) return;
+  G.co[side] = id;
+  if (!G.fixedArmy){                       // per-commander maps re-roll the army; fixed-army maps keep the drawn units
+    G.units = G.units.filter(u => u.side !== side);
+    placeArmy(side, id);
+  }
+  G.meter[side] = 0; G.power[side] = null;
+  save(); refresh(); coInfo(side);
+}
+// ---------- MAP BUILDER (authoring tool) ----------
+// A sandbox for designing maps and armies: paint terrain, drop units for either side, test with Play,
+// and Export the data (rows + units + owners) to bake into the game. Drafts persist in localStorage.
+let ED = null;
+const MAP_DRAFT_KEY = 'advcombat.mapdraft';
+const ED_TILES = [['.','Plain'],['f','Forest'],['m','Mountain'],['=','Road'],['b','Bridge'],['~','River'],['w','Sea'],['c','City'],['F','Factory'],['H','Castle']];
+function uuidish(){ return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);}); }
+function blankTiles(ch){ const T=[]; for(let y=0;y<H;y++){ const row=[]; for(let x=0;x<W;x++) row.push({t:ch||'.',owner:null,cap:20,capBy:null}); T.push(row);} return T; }
+function openBuilder(){
+  closeModal();
+  ROWS = MAPS.classic.rows;
+  G = {mode:'edit', rules:'army', co:{red:'vance', blue:'bruna'}, map:'custom', fog:false, luck:false,
+       day:1, turn:'red', funds:{red:0,blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+       tiles:[], units:[], nextId:1, over:null, begun:false, seed:1};
+  for (let y=0; y<H; y++){
+    const row = [];
+    for (let x=0; x<W; x++){ const ch = ROWS[y][x]; let owner = null; if (ch==='F'||ch==='H') owner = y<8?'blue':'red'; row.push({t:ch, owner, cap:20, capBy:null}); }
+    G.tiles.push(row);
+  }
+  ED = {tool:'tile', tile:'.', unit:'rifle', side:'blue'};
+  ui = {mode:'edit'};
+  resize(); editPanel(); render();
+}
+function editTap(x,y){
+  if (!inb(x,y) || !ED) return;
+  const t = tile(x,y);
+  if (ED.tool === 'erase'){
+    const u = unitAt(x,y);
+    if (u) G.units = G.units.filter(z => z !== u);
+    else { t.t = '.'; t.owner = null; t.cap = 20; t.capBy = null; }
+  } else if (ED.tool === 'unit'){
+    const ex = unitAt(x,y); if (ex) G.units = G.units.filter(z => z !== ex);
+    addUnit(ED.unit, ED.side, x, y);
+  } else {
+    t.t = ED.tile;
+    t.owner = (ED.tile === 'F' || ED.tile === 'H') ? ED.side : null;
+    t.cap = 20; t.capBy = null;
+  }
+  render(); editPanel();
+}
+function edBtn(on, attr, val, label){ return `<button class="edbtn${on?' on':''}" data-${attr}="${val}">${label}</button>`; }
+function editPanel(){
+  const painting = ED.tool==='tile' ? TER[ED.tile].n : ED.tool==='unit' ? SIDES[ED.side].n+' '+U[ED.unit].n : 'Erase';
+  let h = `<div class="edrow"><span class="edlab">Side</span>${edBtn(ED.side==='blue','side','blue','Azure')}${edBtn(ED.side==='red','side','red','Crimson')}</div>`;
+  h += `<div class="edrow"><span class="edlab">Tiles</span>${ED_TILES.map(([c,n]) => edBtn(ED.tool==='tile'&&ED.tile===c,'tile',c,n)).join('')}</div>`;
+  h += `<div class="edrow"><span class="edlab">Units</span>${ORDER.map(k => edBtn(ED.tool==='unit'&&ED.unit===k,'unit',k,U[k].n)).join('')}${edBtn(ED.tool==='erase','erase','1','Erase')}</div>`;
+  const cb = G.units.filter(u=>u.side==='blue').length, cr = G.units.filter(u=>u.side==='red').length;
+  h += `<div class="edcount">Brush: <b>${painting}</b> · Azure ${cb} · Crimson ${cr} units · tap a cell to apply</div>`;
+  $('info').innerHTML = h;
+  $('info').querySelectorAll('[data-side]').forEach(b => b.onclick = () => { ED.side = b.dataset.side; editPanel(); });
+  $('info').querySelectorAll('[data-tile]').forEach(b => b.onclick = () => { ED.tool='tile'; ED.tile=b.dataset.tile; editPanel(); });
+  $('info').querySelectorAll('[data-unit]').forEach(b => b.onclick = () => { ED.tool='unit'; ED.unit=b.dataset.unit; editPanel(); });
+  $('info').querySelectorAll('[data-erase]').forEach(b => b.onclick = () => { ED.tool='erase'; editPanel(); });
+  const bar = $('btns'); bar.innerHTML = '';
+  const mk = (l,f,c) => { const e = document.createElement('button'); e.textContent = l; if (c) e.className = c; e.onclick = f; bar.appendChild(e); };
+  mk('▶ Play', edPlay, 'pri');
+  mk('Export', edExport);
+  mk('Save', edSaveDraft);
+  mk('Load', edLoadDraft);
+  mk('Clear units', () => { G.units = []; render(); editPanel(); });
+  mk('Menu', openMenu);
+}
+function edSnapshot(){
+  const rows = G.tiles.map(r => r.map(c => c.t).join(''));
+  const owners = []; for (let y=0;y<H;y++) for (let x=0;x<W;x++){ const c = G.tiles[y][x]; if (c.owner) owners.push([x,y,c.owner]); }
+  const units = G.units.map(u => ({type:u.type, side:u.side, x:u.x, y:u.y}));
+  return {rows, owners, units};
+}
+function applyDesign(d){
+  G.tiles = blankTiles('.');
+  for (let y=0;y<H;y++){ const s = d.rows && d.rows[y] || ''; for (let x=0;x<W;x++){ const ch = s[x] || '.'; G.tiles[y][x].t = TER[ch] ? ch : '.'; } }
+  for (const [x,y,side] of (d.owners||[])) if (inb(x,y)) G.tiles[y][x].owner = side;
+  G.units = []; G.nextId = 1;
+  for (const u of (d.units||[])) if (inb(u.x,u.y) && U[u.type]) addUnit(u.type, u.side==='red'?'red':'blue', u.x, u.y);
+  render(); editPanel();
+}
+function edPlay(){
+  if (!G.units.some(u=>u.side==='red') || !G.units.some(u=>u.side==='blue')){ toast('Add units for both sides first'); return; }
+  try { localStorage.setItem(MAP_DRAFT_KEY, JSON.stringify(edSnapshot())); } catch(e){}   // keep the design recoverable
+  ED = null;
+  G.mode = 'ai'; G.rules = 'army'; G.fixedArmy = true; G.diff = settings.diff || 'normal';
+  G.day = 1; G.turn = 'red'; G.over = null; G.begun = false;
+  G.funds = {red:0,blue:0}; G.meter = {red:0,blue:0}; G.uses = {red:0,blue:0}; G.power = {red:null,blue:null};
+  G.gid = uuidish(); G.seed = Date.now() % 2147483647; rngState = G.seed;
+  for (const u of G.units){ u.acted = false; u.hp = u.hp || 100; }
+  ui = {mode:'idle'};
+  save(); refresh(); startTurn(true);
+  toast('Testing your map vs AI — Menu › Map builder to keep editing');
+}
+function edExport(){
+  const txt = JSON.stringify(edSnapshot());
+  modal(`<h2>Export map</h2><p>Copy this and paste it to me — I’ll bake it in as an official map.</p><textarea id="edOut" readonly style="width:100%;height:240px;font-family:monospace;font-size:12px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)">${txt.replace(/</g,'&lt;')}</textarea><div class="row"><button class="pri" id="edCopy">Copy to clipboard</button><button id="mClose">Close</button></div>`, false, 'scroll');
+  $('edCopy').onclick = () => { try { navigator.clipboard.writeText(txt); toast('Copied'); } catch(e){ const a=$('edOut'); a.focus(); a.select(); toast('Select all & copy'); } };
+  $('mClose').onclick = () => { closeModal(); if (G && G.mode==='edit') editPanel(); };
+}
+function edSaveDraft(){ try { localStorage.setItem(MAP_DRAFT_KEY, JSON.stringify(edSnapshot())); toast('Draft saved'); } catch(e){ toast('Couldn’t save'); } }
+function edLoadDraft(){
+  let d; try { d = JSON.parse(localStorage.getItem(MAP_DRAFT_KEY) || 'null'); } catch(e){}
+  if (!d){ toast('No saved draft'); return; }
+  applyDesign(d); toast('Draft loaded');
+}
+
 function pendingCaptures(s){ return G.units.filter(u => u.side === s && !u.acted && canCapture(u) && tile(u.x,u.y).capBy === u.id); }
 function confirmEnd(){
   if (G.units.every(u => u.side !== G.turn || u.acted)) tipDone('end');
@@ -2873,6 +3102,7 @@ function openMenu(){
   <p class="optnote">Luck and fog apply to your next new game. The rest change right away.</p>
   <div class="row"><button id="mAcct">Account</button><button id="mBoard">Leaderboard</button></div>
   <div class="row"><button id="mHist">My games</button><button id="mFb">Send feedback</button></div>
+  ${(typeof Online !== 'undefined' && Online.isAdmin && Online.isAdmin()) ? '<div class="row"><button id="mBuild">Map builder</button></div>' : ''}
   <div class="row"><button id="mHelp">How to play</button>${lastResult() ? '<button id="mLast">Last results</button>' : ''}${G && !G.over ? '<button id="mClose">Resume</button>' : ''}${G && G.mode === 'online' && !G.over && G.status === 'active' ? '<button id="mResign">Resign</button>' : ''}</div>${tipLink()}`, false, 'scroll');
   if ($('mResign')) $('mResign').onclick = () => Net.confirmResign();
   if ($('mLast')) $('mLast').onclick = () => { closeModal(); showVictory(lastResult(), true); };
@@ -2888,11 +3118,14 @@ function openMenu(){
   $('mBoard').onclick = () => Online.openLeaderboard();
   $('mHist').onclick = () => Online.openHistory();
   $('mFb').onclick = () => Online.openFeedback();
+  if ($('mBuild')) $('mBuild').onclick = () => { closeModal(); openBuilder(); };
   if ($('mClose')) $('mClose').onclick = closeModal;
 }
 // Map picker: a small painted-colour minimap of each map with its name and a one-line description.
 function mapThumb(id){
-  const rows = MAPS[id].rows, k = 6, c = document.createElement('canvas'); c.width = W*k; c.height = H*k;
+  const rows = (MAPS[id] && MAPS[id].rows) || (ARMY_MAPS[id] && (ARMY_MAPS[id].rows || (MAPS[ARMY_MAPS[id].terrain] && MAPS[ARMY_MAPS[id].terrain].rows)));
+  if (!rows) return '';
+  const k = 6, c = document.createElement('canvas'); c.width = W*k; c.height = H*k;
   const x = c.getContext('2d');
   for (let yy=0; yy<H; yy++) for (let xx=0; xx<W; xx++){
     const ch = rows[yy][xx]; x.fillStyle = TERCOL[ch] || '#7fb83e'; x.fillRect(xx*k, yy*k, k, k);
@@ -2905,7 +3138,7 @@ function mapThumb(id){
 // Quit tracking: a snapshot of the game when the player leaves the page or starts another game mid-way.
 function gameSnap(){
   const val = s => G.units.filter(u => u.side === s && u.hp > 0).reduce((n,u) => n + U[u.type].cost * disp(u.hp) / 10, 0);
-  return { gid: G.gid, mode: G.mode, diff: G.diff || null, map: G.map, co: G.co, day: G.day, turn: G.turn,
+  return { gid: G.gid, mode: G.mode, rules: G.rules || 'build', diff: G.diff || null, map: G.map, co: G.co, day: G.day, turn: G.turn,
     props: {red: propsOf('red'), blue: propsOf('blue')}, units: {red: G.units.filter(u => u.side==='red' && u.hp>0).length, blue: G.units.filter(u => u.side==='blue' && u.hp>0).length},
     army: {red: Math.round(val('red')), blue: Math.round(val('blue'))}, funds: {red: G.funds.red, blue: G.funds.blue} };
 }
@@ -2915,13 +3148,17 @@ function trackLeave(kind){
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') trackLeave('game_leave'); });
 function pickMap(mode){
+  const army = pickRules === 'army';
   let h = `<h2>Choose a battlefield</h2>`;
+  h += `<div class="optcap"><span>Game mode</span></div><div class="opts seg" role="radiogroup" aria-label="Game mode"><button class="opt" data-rules="army" role="radio" aria-checked="${army}"><span class="box" aria-hidden="true"></span>Army</button><button class="opt" data-rules="build" role="radio" aria-checked="${!army}"><span class="box" aria-hidden="true"></span>Build</button></div><p class="optnote" id="rulesNote">${army ? 'Fixed armies drawn up in formation — no factories, no cities, no healing. Take the enemy castle or wipe out their army.' : 'Capture cities for income, build an army and take the enemy HQ.'}</p>`;
   if (mode === 'ai') h += `<div class="optcap"><span>AI difficulty</span></div><div class="opts seg" role="radiogroup" aria-label="AI difficulty">${Object.keys(DIFF).map(k => `<button class="opt" data-diff="${k}" role="radio" aria-checked="${settings.diff === k}"><span class="box" aria-hidden="true"></span>${DIFF[k].n}</button>`).join('')}</div><p class="optnote" id="diffNote">${DIFF[settings.diff].d}</p>`;
   h += `<div class="mapgrid">`;
-  for (const id in MAPS) h += `<button data-map="${id}" class="mapbtn" title="${MAPS[id].blurb}"><img src="/maps/${id}.webp" alt="" onerror="this.onerror=null;this.src=mapThumb('${id}')"><b>${MAPS[id].name}</b></button>`;
+  const maps = army ? Object.keys(ARMY_MAPS) : Object.keys(MAPS);
+  for (const id of maps){ const src = army ? ARMY_MAPS[id] : MAPS[id]; h += `<button data-map="${id}" class="mapbtn" title="${src.blurb||''}"><img src="/maps/${id}.webp" alt="" onerror="this.onerror=null;this.src=mapThumb('${id}')"><b>${src.name}</b></button>`; }
   h += `</div><div class="row"><button id="mBack">Back</button></div>`;
   modal(h, false, 'scroll');
-  $('card').querySelectorAll('[data-map]').forEach(b => b.onclick = () => pickCOs(mode, b.dataset.map));
+  $('card').querySelectorAll('[data-map]').forEach(b => b.onclick = () => pickCOs(mode, b.dataset.map, pickRules));
+  $('card').querySelectorAll('[data-rules]').forEach(b => b.onclick = () => { pickRules = b.dataset.rules; pickMap(mode); });
   $('card').querySelectorAll('[data-diff]').forEach(b => b.onclick = () => {
     settings.diff = b.dataset.diff; saveSettings();
     $('card').querySelectorAll('[data-diff]').forEach(o => o.setAttribute('aria-checked', String(o === b)));
@@ -2929,23 +3166,25 @@ function pickMap(mode){
   });
   $('mBack').onclick = mode === 'online' ? () => Net.openLobby() : openMenu;
 }
-function pickCOs(mode, mapId){
+function pickCOs(mode, mapId, rules){
+  rules = rules === 'army' ? 'army' : 'build';
+  const coPool = rules === 'army' ? armyCOs() : Object.keys(COS);
   const picks = {};
   const ask = (side, done) => {
     coPickSide = side;
     let h = `<h2 style="color:${SIDES[side].d}">${sideTag(side, 'big')}: choose a commander</h2><div class="grid one">`;
-    for (const id in COS) h += `<button data-co="${id}">${coCard(id)}</button>`;
+    for (const id of coPool) h += `<button data-co="${id}">${coCard(id)}</button>`;
     h += `</div><div class="row"><button id="mBack">Back</button></div>`;
     modal(h, mode === 'hot' && side === 'blue', 'scroll');
     $('card').querySelectorAll('[data-co]').forEach(b => b.onclick = () => { picks[side] = b.dataset.co; done(); });
     $('mBack').onclick = () => pickMap(mode);
   };
-  const start = () => { trackLeave('game_abandon'); closeModal(); clearSave(); newGame(mode, settings.luck, settings.fog, picks, mapId); G.tracked = true; resize();
-    if (typeof Online !== 'undefined') Online.track('game_start', { gid: G.gid, mode, diff: G.diff, co: picks, fog: !!settings.fog, luck: !!settings.luck, map: mapId || 'classic' }); };
+  const start = () => { trackLeave('game_abandon'); closeModal(); clearSave(); newGame(mode, settings.luck, settings.fog, picks, mapId, rules); G.tracked = true; resize();
+    if (typeof Online !== 'undefined') Online.track('game_start', { gid: G.gid, mode, diff: G.diff, co: picks, fog: !!settings.fog, luck: !!settings.luck, map: G.map, rules: G.rules }); };
   ask('red', () => {
     if (mode === 'online'){ closeModal(); Net.create(mapId, picks.red); return; }
     if (mode === 'hot') ask('blue', start);
-    else { const pool = Object.keys(COS).filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
+    else { const pool = coPool.filter(k => k !== picks.red); picks.blue = pool[Math.floor(Math.random()*pool.length)]; start(); }
   });
 }
 function passScreen(){
@@ -3131,7 +3370,7 @@ if (load()){
   resize(); refresh(); toast('Game resumed');
   if (isAI(G.turn)) runAI();
 } else {
-  newGame('ai', settings.luck, settings.fog, {red:'vance', blue:'bruna'}); resize(); openMenu();
+  newGame('ai', settings.luck, settings.fog, {red:'vance', blue:'bruna'}, 'crossing', 'army'); resize(); openMenu();
 }
 </script>
 <script src="online.js"></script>
