@@ -709,11 +709,17 @@ function stat(s){
 function newGame(mode, luck, fog, co, mapId, rules){
   if (settings.music) SND.setMusic(true);
   rules = rules === 'army' ? 'army' : 'build';
-  mapId = MAPS[mapId] ? mapId : 'classic';
-  if (rules === 'army') mapId = 'classic';   // only Twin Rivers exists in ARMY mode for now
-  ROWS = MAPS[mapId].rows;
   const army = rules === 'army';
-  G = {mode, luck, fog, co, map:mapId, rules, begun:false, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);})), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
+  let am = null;
+  if (army){
+    mapId = ARMY_MAPS[mapId] ? mapId : 'classic';
+    am = ARMY_MAPS[mapId];
+    ROWS = am.rows || MAPS[am.terrain || 'classic'].rows;
+  } else {
+    mapId = MAPS[mapId] ? mapId : 'classic';
+    ROWS = MAPS[mapId].rows;
+  }
+  G = {mode, luck, fog, co, map:mapId, rules, fixedArmy: !!(am && am.fixed), begun:false, diff: mode === 'ai' ? (settings.diff || 'normal') : null, gid: (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);})), day:1, turn:'red', funds:{red:0, blue:0}, meter:{red:0,blue:0}, uses:{red:0,blue:0}, power:{red:null,blue:null},
        tiles:[], units:[], nextId:1, over:null, seed:(Date.now() % 2147483647)};
   rngState = G.seed;
   for (let y=0; y<H; y++){
@@ -729,7 +735,12 @@ function newGame(mode, luck, fog, co, mapId, rules){
     G.tiles.push(row);
   }
   if (army){
-    setupArmies();
+    if (am.fixed){
+      for (const [x,y,side] of (am.owners || [])) if (inb(x,y)) G.tiles[y][x].owner = side;
+      for (const u of (am.units || [])) if (inb(u.x,u.y) && U[u.type]) addUnit(u.type, u.side, u.x, u.y);
+    } else {
+      setupArmies();
+    }
   } else {
     const M = MAPS[mapId];
     for (const [x,y] of M.start.blue){
@@ -790,6 +801,31 @@ function placeArmy(side, coId){
 function setupArmies(){ placeArmy('blue', G.co.blue); placeArmy('red', G.co.red); }
 // Commanders available in ARMY mode — Nyssa (Economy) is excluded: her kit has nothing to work with here.
 const armyCOs = () => Object.keys(COS).filter(id => id !== 'mira');
+
+// ARMY-mode maps. `fixed:false` maps use the chosen commander's roster (placeArmy on the given terrain).
+// `fixed:true` maps are authored scenarios: their own terrain + exact unit placements for both sides,
+// identical whoever you pick (commander only changes passives/powers).
+const ARMY_MAPS = {
+  classic:  { name:'Twin Rivers', blurb:'Each commander brings their own army.', terrain:'classic', fixed:false },
+  crossing: { name:'The Crossing', blurb:'A fixed-army clash across the rivers.', fixed:true,
+    rows:["ww.........w","w....H.....w","w....=.....w",".....=......",".....=......",".....=.~~...","..~~~b~~....",".....==.....",".....==.....","....~~b~~~..","...~~.=.....","......=.....","....====....","w.f...=..f.w","w.....H....w","w.........ww"],
+    owners:[[5,1,'blue'],[6,14,'red']],
+    units:[
+      {type:'gunship',side:'blue',x:2,y:2},{type:'gunship',side:'blue',x:1,y:2},{type:'gunship',side:'blue',x:8,y:2},{type:'gunship',side:'blue',x:9,y:2},
+      {type:'howitzer',side:'blue',x:3,y:2},{type:'howitzer',side:'blue',x:4,y:2},{type:'howitzer',side:'blue',x:6,y:2},{type:'howitzer',side:'blue',x:7,y:2},
+      {type:'heavy',side:'blue',x:3,y:3},{type:'heavy',side:'blue',x:7,y:3},{type:'tank',side:'blue',x:4,y:3},{type:'tank',side:'blue',x:6,y:3},
+      {type:'scout',side:'blue',x:1,y:3},{type:'scout',side:'blue',x:9,y:3},{type:'flak',side:'blue',x:2,y:3},{type:'flak',side:'blue',x:8,y:3},
+      {type:'rocket',side:'blue',x:1,y:4},{type:'rocket',side:'blue',x:9,y:4},
+      {type:'rifle',side:'blue',x:2,y:4},{type:'rifle',side:'blue',x:3,y:4},{type:'rifle',side:'blue',x:4,y:4},{type:'rifle',side:'blue',x:6,y:4},{type:'rifle',side:'blue',x:7,y:4},{type:'rifle',side:'blue',x:8,y:4},
+      {type:'flak',side:'red',x:9,y:12},{type:'flak',side:'red',x:3,y:12},
+      {type:'gunship',side:'red',x:10,y:13},{type:'gunship',side:'red',x:9,y:13},{type:'gunship',side:'red',x:3,y:13},{type:'gunship',side:'red',x:2,y:13},
+      {type:'howitzer',side:'red',x:8,y:13},{type:'howitzer',side:'red',x:7,y:13},{type:'howitzer',side:'red',x:5,y:13},{type:'howitzer',side:'red',x:4,y:13},
+      {type:'heavy',side:'red',x:4,y:12},{type:'heavy',side:'red',x:8,y:12},{type:'tank',side:'red',x:5,y:12},{type:'tank',side:'red',x:7,y:12},
+      {type:'scout',side:'red',x:2,y:12},{type:'scout',side:'red',x:10,y:12},{type:'rocket',side:'red',x:2,y:11},{type:'rocket',side:'red',x:10,y:11},
+      {type:'rifle',side:'red',x:3,y:11},{type:'rifle',side:'red',x:4,y:11},{type:'rifle',side:'red',x:5,y:11},{type:'rifle',side:'red',x:7,y:11},{type:'rifle',side:'red',x:8,y:11},{type:'rifle',side:'red',x:9,y:11}
+    ] }
+};
+function armyMapUnits(mapId, side){ const m = ARMY_MAPS[mapId]; return m && m.fixed ? (m.units||[]).filter(u => u.side === side).length : null; }
 
 // ---------- VISION (fog of war) ----------
 function visFor(s){
@@ -2888,7 +2924,7 @@ function coInfo(s){
       ${pw('cop')}${pw('scop')}
       <div class="coi-meter"><span>Meter</span><i><b style="width:${Math.min(100, 100*m/full)}%"></b><u style="left:${100*powerCost(side,'cop')/full}%"></u></i><span>${m.toLocaleString()} / ${full.toLocaleString()}</span></div>
     </section>`;
-    if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — pick before the battle begins; each brings their own army</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
+    if (canSwitchCo(side)) h += `<div class="coi-switch"><div class="coi-switch-cap">Change commander — before the battle begins${G.fixedArmy ? '; the army is fixed on this map (passives &amp; power only)' : '; each brings their own army'}</div><div class="coi-switch-row">${armyCOs().map(id => `<button class="coi-co${G.co[side]===id?' on':''}" data-coid="${id}" data-side="${side}">${COS[id].n}<small>${COS[id].tag}</small></button>`).join('')}</div></div>`;
   }
   h += `<p class="coi-note">Meters fill from damage: full value for damage taken, half for damage dealt. The tick marks the smaller power. Any power also gives +10% attack and defense until that side’s next turn, and each use makes the next power cost 20% more.</p><div class="row"><button class="pri" id="mClose">Close</button></div>`;
   modal('<h2>Commanders</h2>' + h, false, 'scroll left');
@@ -2904,8 +2940,10 @@ function canSwitchCo(side){
 function switchCo(side, id){
   if (!canSwitchCo(side) || !COS[id] || G.co[side] === id) return;
   G.co[side] = id;
-  G.units = G.units.filter(u => u.side !== side);
-  placeArmy(side, id);
+  if (!G.fixedArmy){                       // per-commander maps re-roll the army; fixed-army maps keep the drawn units
+    G.units = G.units.filter(u => u.side !== side);
+    placeArmy(side, id);
+  }
   G.meter[side] = 0; G.power[side] = null;
   save(); refresh(); coInfo(side);
 }
@@ -2989,7 +3027,7 @@ function edPlay(){
   if (!G.units.some(u=>u.side==='red') || !G.units.some(u=>u.side==='blue')){ toast('Add units for both sides first'); return; }
   try { localStorage.setItem(MAP_DRAFT_KEY, JSON.stringify(edSnapshot())); } catch(e){}   // keep the design recoverable
   ED = null;
-  G.mode = 'ai'; G.rules = 'army'; G.diff = settings.diff || 'normal';
+  G.mode = 'ai'; G.rules = 'army'; G.fixedArmy = true; G.diff = settings.diff || 'normal';
   G.day = 1; G.turn = 'red'; G.over = null; G.begun = false;
   G.funds = {red:0,blue:0}; G.meter = {red:0,blue:0}; G.uses = {red:0,blue:0}; G.power = {red:null,blue:null};
   G.gid = uuidish(); G.seed = Date.now() % 2147483647; rngState = G.seed;
@@ -3085,7 +3123,9 @@ function openMenu(){
 }
 // Map picker: a small painted-colour minimap of each map with its name and a one-line description.
 function mapThumb(id){
-  const rows = MAPS[id].rows, k = 6, c = document.createElement('canvas'); c.width = W*k; c.height = H*k;
+  const rows = (MAPS[id] && MAPS[id].rows) || (ARMY_MAPS[id] && (ARMY_MAPS[id].rows || (MAPS[ARMY_MAPS[id].terrain] && MAPS[ARMY_MAPS[id].terrain].rows)));
+  if (!rows) return '';
+  const k = 6, c = document.createElement('canvas'); c.width = W*k; c.height = H*k;
   const x = c.getContext('2d');
   for (let yy=0; yy<H; yy++) for (let xx=0; xx<W; xx++){
     const ch = rows[yy][xx]; x.fillStyle = TERCOL[ch] || '#7fb83e'; x.fillRect(xx*k, yy*k, k, k);
@@ -3113,9 +3153,9 @@ function pickMap(mode){
   h += `<div class="optcap"><span>Game mode</span></div><div class="opts seg" role="radiogroup" aria-label="Game mode"><button class="opt" data-rules="army" role="radio" aria-checked="${army}"><span class="box" aria-hidden="true"></span>Army</button><button class="opt" data-rules="build" role="radio" aria-checked="${!army}"><span class="box" aria-hidden="true"></span>Build</button></div><p class="optnote" id="rulesNote">${army ? 'Fixed armies drawn up in formation — no factories, no cities, no healing. Take the enemy castle or wipe out their army.' : 'Capture cities for income, build an army and take the enemy HQ.'}</p>`;
   if (mode === 'ai') h += `<div class="optcap"><span>AI difficulty</span></div><div class="opts seg" role="radiogroup" aria-label="AI difficulty">${Object.keys(DIFF).map(k => `<button class="opt" data-diff="${k}" role="radio" aria-checked="${settings.diff === k}"><span class="box" aria-hidden="true"></span>${DIFF[k].n}</button>`).join('')}</div><p class="optnote" id="diffNote">${DIFF[settings.diff].d}</p>`;
   h += `<div class="mapgrid">`;
-  const maps = army ? ['classic'] : Object.keys(MAPS);
-  for (const id of maps) h += `<button data-map="${id}" class="mapbtn" title="${MAPS[id].blurb}"><img src="/maps/${id}.webp" alt="" onerror="this.onerror=null;this.src=mapThumb('${id}')"><b>${MAPS[id].name}</b></button>`;
-  h += `</div>${army ? '<p class="optnote">More ARMY battlefields are on the way — Twin Rivers for now.</p>' : ''}<div class="row"><button id="mBack">Back</button></div>`;
+  const maps = army ? Object.keys(ARMY_MAPS) : Object.keys(MAPS);
+  for (const id of maps){ const src = army ? ARMY_MAPS[id] : MAPS[id]; h += `<button data-map="${id}" class="mapbtn" title="${src.blurb||''}"><img src="/maps/${id}.webp" alt="" onerror="this.onerror=null;this.src=mapThumb('${id}')"><b>${src.name}</b></button>`; }
+  h += `</div><div class="row"><button id="mBack">Back</button></div>`;
   modal(h, false, 'scroll');
   $('card').querySelectorAll('[data-map]').forEach(b => b.onclick = () => pickCOs(mode, b.dataset.map, pickRules));
   $('card').querySelectorAll('[data-rules]').forEach(b => b.onclick = () => { pickRules = b.dataset.rules; pickMap(mode); });
