@@ -241,7 +241,7 @@ function render(){
 
   renderUsers(); renderFeedback(); renderGames(); renderCos(); renderSources(); renderMaps(); renderQuits(); renderInvites();
 }
-const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta', crossing:'The Crossing' };
+const MAP_NAMES = { classic:'Twin Rivers', isles:'Twin Isles', highland:'Highland Pass', delta:'River Delta', crossing:'The Crossing', keep:'Bastions Keep' };
 const DIFF_NAMES = { easy:'Easy', normal:'Normal', hard:'Hard' };
 const RULES_NAMES = { build:'Build', army:'Army' };
 const modeLabel = r => RULES_NAMES[(r || 'build')] || (r || 'build');
@@ -307,7 +307,7 @@ function renderQuits(){
   ], {sort:'left_at', empty:'No unfinished games tracked yet'});
 }
 function renderMaps(){
-  const KNOWN = { classic:'build', isles:'build', highland:'build', delta:'build', crossing:'army' };
+  const KNOWN = { classic:'build', isles:'build', highland:'build', delta:'build', crossing:'army', keep:'army' };
   const got = Object.fromEntries((D.maps || []).map(r => [r.map, r]));   // each map is mode-specific, so one row per map
   let rows = Object.keys(KNOWN).map(m => got[m] || { map:m, rules:KNOWN[m], started:0, devices:0, vs_ai:0, hot_seat:0, finished:0, ai_finished:0, ai_won:0, avg_days:null });
   for (const r of (D.maps || [])) if (!KNOWN[r.map]) rows.push(r);
