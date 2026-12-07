@@ -825,6 +825,24 @@ const ARMY_MAPS = {
       {type:'heavy',side:'red',x:4,y:12},{type:'heavy',side:'red',x:8,y:12},{type:'tank',side:'red',x:5,y:12},{type:'tank',side:'red',x:7,y:12},
       {type:'scout',side:'red',x:2,y:12},{type:'scout',side:'red',x:10,y:12},{type:'rocket',side:'red',x:2,y:11},{type:'rocket',side:'red',x:10,y:11},
       {type:'rifle',side:'red',x:3,y:11},{type:'rifle',side:'red',x:4,y:11},{type:'rifle',side:'red',x:5,y:11},{type:'rifle',side:'red',x:7,y:11},{type:'rifle',side:'red',x:8,y:11},{type:'rifle',side:'red',x:9,y:11}
+    ] },
+  keep: { name:'Bastions Keep', blurb:'Storm the walled keep, or hold it.', fixed:true,
+    rows:["ww.mfffm..ww","w..mfHfm...w","w..mf=fm...w","w..mm=mm...w","w....=.....w","ww...=....ww","=wwwwbwwwww=","============","============","============","============","============","============","============","=====H======","============"],
+    owners:[[5,1,'blue'],[5,14,'red']],
+    units:[
+      {type:'howitzer',side:'blue',x:2,y:5},{type:'howitzer',side:'blue',x:3,y:5},{type:'howitzer',side:'blue',x:4,y:5},{type:'howitzer',side:'blue',x:6,y:5},{type:'howitzer',side:'blue',x:7,y:5},{type:'howitzer',side:'blue',x:8,y:5},{type:'howitzer',side:'blue',x:9,y:5},
+      {type:'heavy',side:'blue',x:5,y:3},{type:'heavy',side:'blue',x:4,y:2},{type:'heavy',side:'blue',x:6,y:2},
+      {type:'rifle',side:'blue',x:3,y:3},{type:'rifle',side:'blue',x:4,y:3},{type:'rifle',side:'blue',x:6,y:3},{type:'rifle',side:'blue',x:7,y:3},
+      {type:'tank',side:'blue',x:3,y:4},{type:'tank',side:'blue',x:7,y:4},{type:'tank',side:'blue',x:2,y:3},{type:'tank',side:'blue',x:8,y:3},
+      {type:'scout',side:'blue',x:4,y:4},{type:'scout',side:'blue',x:6,y:4},
+      {type:'rocket',side:'blue',x:3,y:2},{type:'rocket',side:'blue',x:7,y:2},
+      {type:'flak',side:'blue',x:8,y:4},{type:'flak',side:'blue',x:2,y:4},
+      {type:'howitzer',side:'red',x:4,y:13},{type:'howitzer',side:'red',x:3,y:13},{type:'howitzer',side:'red',x:6,y:13},{type:'howitzer',side:'red',x:7,y:13},
+      {type:'gunship',side:'red',x:2,y:13},{type:'gunship',side:'red',x:1,y:13},{type:'gunship',side:'red',x:8,y:13},{type:'gunship',side:'red',x:9,y:13},
+      {type:'scout',side:'red',x:1,y:12},{type:'scout',side:'red',x:9,y:12},{type:'flak',side:'red',x:8,y:12},{type:'flak',side:'red',x:2,y:12},
+      {type:'heavy',side:'red',x:3,y:12},{type:'heavy',side:'red',x:7,y:12},{type:'tank',side:'red',x:4,y:12},{type:'tank',side:'red',x:6,y:12},
+      {type:'rocket',side:'red',x:1,y:11},{type:'rocket',side:'red',x:9,y:11},
+      {type:'rifle',side:'red',x:2,y:11},{type:'rifle',side:'red',x:3,y:11},{type:'rifle',side:'red',x:4,y:11},{type:'rifle',side:'red',x:6,y:11},{type:'rifle',side:'red',x:7,y:11},{type:'rifle',side:'red',x:8,y:11}
     ] }
 };
 function armyMapUnits(mapId, side){ const m = ARMY_MAPS[mapId]; return m && m.fixed ? (m.units||[]).filter(u => u.side === side).length : null; }
