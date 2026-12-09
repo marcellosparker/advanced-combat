@@ -3112,7 +3112,7 @@ const TIP_URL = 'https://buy.stripe.com/fZufZjfKjf4M8rb3WL2VG00';
 const tipLink = (cls) => TIP_URL ? `<a class="${cls || 'tiplink'}" href="${TIP_URL}" target="_blank" rel="noopener" onclick="typeof Online!=='undefined'&&Online.track('tip_click',{where:'${cls || 'menu'}'})">♥ Support Battlemax</a>` : '';
 function openMenu(){
   modal(`<div class="mtitle"><img class="mlogo" src="/logo.webp" alt="Battlemax" width="900" height="335"></div><small class="msub">A TACTICS SAGA</small>
-  <p>Capture cities for income, build an army and take the enemy HQ — or wipe out every enemy unit.</p>
+  <p>Lead a fixed army into battle — take the enemy castle or wipe out their force. Or switch to Build mode on the next screen to capture cities, earn income and build your army.</p>
   <div class="row"><button class="pri" id="mAI" aria-label="New game vs AI">New game<br>vs AI</button><button id="mHot" aria-label="Two players, one phone">Two players<br>one phone</button></div>
   <div class="row"><button id="mNet" aria-label="New game vs invite">New game<br>vs Invite</button></div>
   <div class="optcap"><span>Options</span></div>
