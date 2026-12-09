@@ -3388,7 +3388,7 @@ if (load()){
   resize(); refresh(); toast('Game resumed');
   if (isAI(G.turn)) runAI();
 } else {
-  newGame('ai', settings.luck, settings.fog, {red:'vance', blue:'bruna'}, 'crossing', 'army'); resize(); openMenu();
+  newGame('ai', settings.luck, settings.fog, {red:'vance', blue:'bruna'}, 'crossing', 'army'); resize();   // land straight on the board; the ☰ button opens the menu
 }
 </script>
 <script src="online.js"></script>
